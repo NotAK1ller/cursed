@@ -1,7 +1,6 @@
 package com.example.cursedshenanigans;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,7 +55,7 @@ final class BlockDomain {
 				}
 			}
 		}
-		shell.sort(Comparator.comparingInt(BlockPos::getY));
+		shell.sort((a, b) -> Long.compare(a.getY(), b.getY()));
 
 		int batches = Math.max(1, buildTicks);
 		int perBatch = (int) Math.ceil(shell.size() / (double) batches);
@@ -80,8 +79,8 @@ final class BlockDomain {
 		if (state.getDestroySpeed(level, pos) < 0 || level.getBlockEntity(pos) != null) {
 			return;
 		}
-		// Mostly black, with a scattering of glowing "stars".
-		Block block = level.getRandom().nextInt(12) == 0 ? Blocks.SEA_LANTERN : Blocks.BLACK_CONCRETE;
+		// Mostly obsidian, with a scattering of sculk patches.
+		Block block = level.getRandom().nextInt(12) == 0 ? Blocks.SCULK : Blocks.OBSIDIAN;
 		BlockState shell = block.defaultBlockState();
 		if (state == shell) {
 			return;
@@ -98,7 +97,7 @@ final class BlockDomain {
 		}
 		restored = true;
 		List<BlockPos> positions = new ArrayList<>(original.keySet());
-		positions.sort(Comparator.comparingInt(BlockPos::getY).reversed());
+		positions.sort((a, b) -> Long.compare(b.getY(), a.getY()));
 		int batches = Math.max(1, ticks);
 		int perBatch = (int) Math.ceil(positions.size() / (double) batches);
 		for (int b = 0; b < batches; b++) {
