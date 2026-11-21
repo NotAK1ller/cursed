@@ -116,9 +116,9 @@ blocks do not drop items and nothing is logged, so be careful on worlds you care
 - Infinite Void builds a real dome of obsidian with scattered sculk (a hollow sphere, 1 block thick) that replaces whatever is there
   and puts it all back when the domain ends (or when the caster dies / the server stops). Chests and other block-entity blocks are left alone.
   If the server crashes mid-domain the shell stays. Set `Balance.BLOCK_DOMAIN = false` for a particle-only dome. The 0.2 Domain stays particle-only.
-- First-person animation: the server sends arm poses (punch, charge, fire, slam) and `client/ClientAnim` computes the arm transform.
-  Applying it to the hand needs a mixin on Minecraft's first-person renderer, which was rewritten in 26.3
-  (`FirstPersonHandsAndItemsRenderer`). The GitHub build prints its real signatures into an `api-dump` artifact so the mixin can be written exactly.
+- First-person animation: the server sends arm poses (punch, charge, fire, slam), `client/ClientAnim` computes the arm transform, and
+  `mixin/client/FirstPersonHandsAndItemsRendererMixin` applies it to the main hand (signature taken from the real 26.3 jar). The mixin is
+  set to not crash the game if it fails to apply; the arm just won't animate. Poses are tuned by feel: edit the numbers in `ClientAnim.sample`.
 
 ## Where this differs from the real game
 
