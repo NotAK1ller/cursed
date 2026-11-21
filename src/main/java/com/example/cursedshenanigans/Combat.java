@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -41,7 +42,7 @@ public final class Combat {
 		if (!unblockable && victim.isBlocking()) {
 			damage *= 0.5f;
 		}
-		victim.invulnerableTime = 0; // multi-hit moves must not be swallowed by invulnerability frames
+		victim.setInvulnerableTime(0); // multi-hit moves must not be swallowed by invulnerability frames
 		boolean hurt = victim.hurtServer(level, level.damageSources().playerAttack(attacker), damage);
 		if (hurt) {
 			KitManager.addAwakening(attacker, robloxDamage);
@@ -73,7 +74,10 @@ public final class Combat {
 	/** Sets an entity's velocity and tells clients about it. */
 	public static void push(LivingEntity entity, Vec3 velocity) {
 		entity.setDeltaMovement(velocity);
-		entity.hurtMarked = true;
+		// hurtMarked is gone in 26.x: mobs are synced by the entity tracker, players need the packet.
+		if (entity instanceof ServerPlayer player) {
+			player.connection.send(new ClientboundSetEntityMotionPacket(player));
+		}
 	}
 
 	/** Roots an entity in place: movement and jumping are disabled. */
