@@ -56,7 +56,7 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		for (Input input : Input.ALL) {
 			KEYS[input.id()] = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 					"key." + CursedShenanigans.MOD_ID + "." + input.key,
-					InputConstants.Type.KEYSYM,
+					InputConstants.Type.KEYBOARD,
 					DEFAULT_KEYS[input.id()],
 					CATEGORY
 			));
