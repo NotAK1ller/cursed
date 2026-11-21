@@ -16,6 +16,7 @@ public final class ClientAnim {
 	private static AnimPose pose = null;
 	private static int total = 0;
 	private static int age = 0;
+	private static long startNanos = 0;
 
 	private ClientAnim() {
 	}
@@ -26,6 +27,7 @@ public final class ClientAnim {
 			pose = poses[payload.pose()];
 			total = Math.max(1, payload.ticks());
 			age = 0;
+			startNanos = System.nanoTime();
 		}
 	}
 
@@ -44,12 +46,14 @@ public final class ClientAnim {
 		if (pose == null) {
 			return Transform.NONE;
 		}
-		float t = Math.min(1f, (age + partialTick) / total); // 0..1 through the pose
+		// Timed from the wall clock so the pose is smooth between client ticks (the mixin has no partial tick).
+		float elapsedTicks = (System.nanoTime() - startNanos) / 50_000_000f;
+		float t = Math.max(0f, Math.min(1f, elapsedTicks / total)); // 0..1 through the pose
 		float bell = (float) Math.sin(Math.PI * t);          // 0 -> 1 -> 0
 		return switch (pose) {
 			case PUNCH -> new Transform(-0.1f * bell, 0.05f * bell, -0.9f * bell, -10f * bell, 8f * bell, 0f);
 			case CHARGE -> {
-				float shake = (float) Math.sin((age + partialTick) * 1.8f) * 0.01f * t;
+				float shake = (float) Math.sin(elapsedTicks * 1.8f) * 0.01f * t;
 				float raise = Math.min(1f, t * 3f);
 				yield new Transform(-0.15f * raise + shake, 0.25f * raise + shake, -0.45f * raise, -55f * raise, 0f, 10f * raise);
 			}
