@@ -113,7 +113,7 @@ blocks do not drop items and nothing is logged, so be careful on worlds you care
 
 - Particles: Blue, Red, Purple and the void use custom textured particles (`assets/cursedshenanigans/textures/particle/`, generated
   16x16 glow sprites you can replace with your own art) arranged into rotating rings, helixes and orbits.
-- Infinite Void builds a real dome of black concrete and sea lanterns (a hollow sphere, 1 block thick) that replaces whatever is there
+- Infinite Void builds a real dome of obsidian with scattered sculk (a hollow sphere, 1 block thick) that replaces whatever is there
   and puts it all back when the domain ends (or when the caster dies / the server stops). Chests and other block-entity blocks are left alone.
   If the server crashes mid-domain the shell stays. Set `Balance.BLOCK_DOMAIN = false` for a particle-only dome. The 0.2 Domain stays particle-only.
 - First-person animation: the server sends arm poses (punch, charge, fire, slam) and `client/ClientAnim` computes the arm transform.
