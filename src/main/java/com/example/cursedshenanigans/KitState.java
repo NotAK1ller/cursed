@@ -1,0 +1,53 @@
+package com.example.cursedshenanigans;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+
+/** Server-side per-player state. Held in memory only, so it resets when the server restarts. */
+final class KitState {
+	/** 0 to 100. Filled by dealing damage; press the awaken key when full. */
+	float awakeningBar = 0f;
+
+	/** Ticks of Six Eyes remaining. Above zero means awakened. */
+	int awakenedTicks = 0;
+
+	/** Server tick at which each move becomes usable again, indexed by Move ordinal. */
+	final int[] readyAt = new int[Move.values().length];
+
+	/** Infinite Void bookkeeping. The token stops an old domain's scheduled steps from touching a new one. */
+	boolean domainActive = false;
+	int domainToken = 0;
+
+	/**
+	 * The lingering Blue orb left behind when Lapse Blue MAX kills someone. While it exists, Reversal Red MAX
+	 * turns into the Hollow Purple Nuke.
+	 */
+	Vec3 comboCenter = null;
+	ServerLevel comboLevel = null;
+	int comboExpiry = 0;
+
+	/** Target launched by Lapse Blue's kick; Limitless can kick them back down until {@code airborneUntil}. */
+	net.minecraft.world.entity.LivingEntity airborneTarget = null;
+	int airborneUntil = 0;
+
+	/** Set when the client should hear about a change right away instead of at the next periodic sync. */
+	boolean dirty = true;
+
+	boolean awakened() {
+		return awakenedTicks > 0;
+	}
+
+	boolean comboActive(int now, ServerLevel level) {
+		return comboCenter != null && comboLevel == level && now < comboExpiry;
+	}
+
+	int comboTicksLeft(int now) {
+		return comboCenter == null ? 0 : Math.max(0, comboExpiry - now);
+	}
+
+	void clearCombo() {
+		comboCenter = null;
+		comboLevel = null;
+		comboExpiry = 0;
+	}
+}
