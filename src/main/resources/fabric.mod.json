@@ -13,6 +13,12 @@
 			"com.example.cursedshenanigans.client.CursedShenanigansClient"
 		]
 	},
+	"mixins": [
+		{
+			"config": "cursedshenanigans.mixins.json",
+			"environment": "client"
+		}
+	],
 	"depends": {
 		"fabricloader": ">=0.19.0",
 		"minecraft": "~26.3",
