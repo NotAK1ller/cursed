@@ -1,0 +1,83 @@
+package com.example.cursedshenanigans;
+
+import com.example.cursedshenanigans.net.AnimPayload;
+import com.example.cursedshenanigans.net.BlockPayload;
+import com.example.cursedshenanigans.net.DashPayload;
+import com.example.cursedshenanigans.net.KitSyncPayload;
+import com.example.cursedshenanigans.net.UseMovePayload;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.resources.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class CursedShenanigans implements ModInitializer {
+	public static final String MOD_ID = "cursedshenanigans";
+	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+	public static Identifier id(String path) {
+		return Identifier.fromNamespaceAndPath(MOD_ID, path);
+	}
+
+	@Override
+	public void onInitialize() {
+		ModParticles.register();
+		PayloadTypeRegistry.clientboundPlay().register(KitSyncPayload.TYPE, KitSyncPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(UseMovePayload.TYPE, UseMovePayload.CODEC);
+
+		PayloadTypeRegistry.clientboundPlay().register(AnimPayload.TYPE, AnimPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(DashPayload.TYPE, DashPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(BlockPayload.TYPE, BlockPayload.CODEC);
+		ServerPlayNetworking.registerGlobalReceiver(DashPayload.TYPE,
+				(payload, context) -> KitManager.dash(context.player(), payload.forward(), payload.strafe()));
+		ServerPlayNetworking.registerGlobalReceiver(BlockPayload.TYPE,
+				(payload, context) -> KitManager.setBlocking(context.player(), payload.holding()));
+
+		// Damage hook: entities that are disarmed (caught by Blue, trapped in Infinite Void) cannot hurt anyone,
+		// and a player holding Block stops melee and projectile hits from the front (unless the move ignores Block).
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+			if (source.getEntity() instanceof LivingEntity attacker && Combat.isDisarmed(attacker)) {
+				return false;
+			}
+			if (entity instanceof ServerPlayer player && !Combat.ignoreBlock && KitManager.tryBlock(player, source, amount)) {
+				return false;
+			}
+			return true;
+		});
+
+		// Ordinary punches and sword hits also fill the awakening bar (only fully charged swings count).
+		AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
+			if (player instanceof ServerPlayer sp && entity instanceof LivingEntity && !sp.isSpectator()
+					&& sp.getAttackStrengthScale(0.5f) > 0.9f) {
+				KitManager.addAwakening(sp, Balance.PUNCH_AWAKENING_DAMAGE);
+			}
+			return InteractionResult.PASS;
+		});
+
+		// The server decides everything; the client only asks. Cooldowns and requirements are checked in KitManager.
+		ServerPlayNetworking.registerGlobalReceiver(UseMovePayload.TYPE, (payload, context) -> {
+			Input input = Input.byId(payload.input());
+			if (input != null) {
+				KitManager.tryUse(context.player(), input);
+			}
+		});
+
+		ServerTickEvents.END_SERVER_TICK.register(KitManager::tick);
+
+		// Static state must not leak from one world into the next.
+		// Put the Infinite Void dome's blocks back before the world closes.
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> BlockDomain.restoreAllNow());
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			Scheduler.clear();
+			KitManager.clear();
+		});
+	}
+}
