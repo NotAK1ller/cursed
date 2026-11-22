@@ -76,7 +76,7 @@ final class BlockDomain {
 
 	private void place(BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
-		if (state.getDestroySpeed(level, pos) < 0 || level.getBlockEntity(pos) != null) {
+		if (state.getDestroySpeed(level, pos) < 0 || Combat.blastResistant(state) || level.getBlockEntity(pos) != null) {
 			return;
 		}
 		// Mostly obsidian, with a scattering of sculk patches.
@@ -120,6 +120,16 @@ final class BlockDomain {
 		if (expected != null && level.getBlockState(pos) == expected) {
 			level.setBlock(pos, original.get(pos), Block.UPDATE_CLIENTS);
 		}
+	}
+
+	/** True if {@code pos} is currently part of a domain shell (it cannot be broken by players or Purple). */
+	static boolean isShell(ServerLevel level, BlockPos pos) {
+		for (BlockDomain domain : ACTIVE) {
+			if (domain.level == level && domain.placed.containsKey(pos)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Immediately restores every domain (server stopping, world unloading). */
