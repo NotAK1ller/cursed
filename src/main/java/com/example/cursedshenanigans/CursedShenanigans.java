@@ -3,11 +3,14 @@ package com.example.cursedshenanigans;
 import com.example.cursedshenanigans.net.AnimPayload;
 import com.example.cursedshenanigans.net.BlockPayload;
 import com.example.cursedshenanigans.net.DashPayload;
+import com.example.cursedshenanigans.net.HintPayload;
 import com.example.cursedshenanigans.net.KitSyncPayload;
 import com.example.cursedshenanigans.net.UseMovePayload;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -34,6 +37,7 @@ public class CursedShenanigans implements ModInitializer {
 		PayloadTypeRegistry.serverboundPlay().register(UseMovePayload.TYPE, UseMovePayload.CODEC);
 
 		PayloadTypeRegistry.clientboundPlay().register(AnimPayload.TYPE, AnimPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(HintPayload.TYPE, HintPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(DashPayload.TYPE, DashPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(BlockPayload.TYPE, BlockPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(DashPayload.TYPE,
@@ -52,6 +56,10 @@ public class CursedShenanigans implements ModInitializer {
 			}
 			return true;
 		});
+
+		// Domain walls cannot be mined out of.
+		PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) ->
+				!(world instanceof ServerLevel serverLevel && BlockDomain.isShell(serverLevel, pos)));
 
 		// Ordinary punches and sword hits also fill the awakening bar (only fully charged swings count).
 		AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
