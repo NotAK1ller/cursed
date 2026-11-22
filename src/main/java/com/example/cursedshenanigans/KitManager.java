@@ -51,12 +51,16 @@ public final class KitManager {
 			}
 
 			if (!player.isAlive()) {
-				// Dying drops Six Eyes and the bar, like a fresh life in the original.
-				if (s.awakenedTicks > 0 || s.awakeningBar > 0) {
+				// Dying ends Six Eyes and costs 5% of the awakening bar (once per death); the rest is kept.
+				if (!s.dead) {
+					s.dead = true;
+					// Dying while awakened ends Six Eyes (the bar is already at 0 from activating it).
+					// Dying while not awakened leaves the bar untouched.
 					s.awakenedTicks = 0;
-					s.awakeningBar = 0;
 					s.dirty = true;
 				}
+			} else if (s.dead) {
+				s.dead = false;
 			} else if (s.awakenedTicks > 0) {
 				s.awakenedTicks--;
 				if (s.awakenedTicks == 0) {
@@ -119,7 +123,10 @@ public final class KitManager {
 		Vec3 dir = ahead.scale(forward).add(right.scale(strafe)).normalize();
 		s.blocking = false;
 		s.dashReadyAt = now + Balance.DASH_COOLDOWN_TICKS;
-		Combat.push(player, dir.scale(Balance.DASH_SPEED).add(0, 0.1, 0));
+		// In the air the dash is shorter and does not climb, since the momentum would otherwise carry you very far.
+		boolean airborne = !player.onGround();
+		double speed = airborne ? Balance.DASH_SPEED * Balance.DASH_AIR_MULT : Balance.DASH_SPEED;
+		Combat.push(player, dir.scale(speed).add(0, airborne ? 0.0 : 0.1, 0));
 		ServerLevel level = Combat.levelOf(player);
 		Fx.dust(level, player.position().add(0, 0.5, 0), 0xE6F0FF, 1.5f, 12, 0.3);
 		Fx.sound(level, player.position(), net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP, 0.7f, 1.4f);
@@ -149,18 +156,28 @@ public final class KitManager {
 		}
 		ServerLevel level = Combat.levelOf(player);
 		Fx.sound(level, player.position(), net.minecraft.sounds.SoundEvents.SHIELD_BLOCK.value(), 1f, 1.2f);
-		level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, player.getX(), player.getY() + 1.2, player.getZ(), 8, 0.3, 0.3, 0.3, 0.2);
-		s.guard -= amount;
-		if (s.guard <= 0f) {
-			int now = level.getServer().getTickCount();
-			s.blocking = false;
-			s.guard = Balance.GUARD_MAX;
-			s.guardBrokenUntil = now + Balance.GUARD_BREAK_TICKS;
-			Combat.stun(player, 20);
-			Combat.actionBar(player, "Guard broken");
-			Fx.sound(level, player.position(), net.minecraft.sounds.SoundEvents.SHIELD_BREAK.value(), 1f, 1f);
+		Fx.puff(level, 0xCFE6FF, player.getX(), player.getY() + 1.2, player.getZ(), 8, 0.3, 0.3, 0.3, 0.2);
+		return true; // Block never wears out from damage; see breakGuard for what does stop it
+	}
+
+	/**
+	 * Forces a blocking player's guard down (Reversal Red does this): Block ends, they are stunned briefly and cannot
+	 * block again for a few seconds. The hit that caused it then goes through.
+	 */
+	public static void breakGuard(net.minecraft.world.entity.LivingEntity entity) {
+		if (!(entity instanceof ServerPlayer player)) {
+			return;
 		}
-		return true;
+		KitState s = STATES.get(player.getUUID());
+		if (s == null || !s.blocking) {
+			return;
+		}
+		ServerLevel level = Combat.levelOf(player);
+		s.blocking = false;
+		s.guardBrokenUntil = level.getServer().getTickCount() + Balance.GUARD_BREAK_TICKS;
+		Combat.stun(player, 20);
+		Combat.actionBar(player, "Guard broken");
+		Fx.sound(level, player.position(), net.minecraft.sounds.SoundEvents.SHIELD_BREAK.value(), 1f, 1f);
 	}
 
 	private static void sync(ServerPlayer player, KitState s, int now) {
@@ -212,6 +229,12 @@ public final class KitManager {
 		s.blocking = false;
 		s.busyUntil = now + HonouredOne.lockTicks(move);
 		s.readyAt[move.ordinal()] = now + move.cooldownTicks;
+		// The two domains share one cooldown: using either puts the other on the same timer.
+		if (move == Move.INFINITE_VOID) {
+			s.readyAt[Move.ZERO_POINT_TWO.ordinal()] = Math.max(s.readyAt[Move.ZERO_POINT_TWO.ordinal()], now + move.cooldownTicks);
+		} else if (move == Move.ZERO_POINT_TWO) {
+			s.readyAt[Move.INFINITE_VOID.ordinal()] = Math.max(s.readyAt[Move.INFINITE_VOID.ordinal()], now + move.cooldownTicks);
+		}
 		if (move == Move.HOLLOW_PURPLE_NUKE) {
 			s.readyAt[Move.REVERSAL_RED_MAX.ordinal()] = now + Move.REVERSAL_RED_MAX.cooldownTicks;
 		}
