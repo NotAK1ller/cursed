@@ -29,9 +29,9 @@ Options > Controls > Key Binds > Cursed Shenanigans: Honoured One.
 | X | Reversal Red | Reversal Red MAX (Hollow Purple Nuke when armed) |
 | C | Rapid Punches | Hollow Purple |
 | V | Twofold Kick | Infinite Void |
-| R | Limitless | Limitless (airborne kick if the target is in the air) |
+| R | Teleport | Teleport (airborne kick if the target is in the air) |
 | G | Awaken (when the bar is full) | n/a |
-| H | n/a | 0.2 Domain |
+| H | n/a | 0.2 Second Domain |
 | Q | Dash (in the direction you hold, forward if none; 2.5s cooldown) | same |
 | F | Block (hold) | same |
 
@@ -49,15 +49,15 @@ Damage is in the original game's units (out of 100 HP).
 | Reversal Red | 20s | Orb travels 40 studs, explodes in a 15 stud radius for 12.5 (halved against a shield) |
 | Rapid Punches | 15s | Spinning kick, 6 punches, a final blow that launches them; 17.25 total, unblockable; target is held in place |
 | Twofold Kick | 18s | Upward kick (6) holds them in the air, second kick (4) slams them down |
-| Limitless | 15s | Teleport in front of the aimed target. On an airborne target (e.g. right after Lapse Blue's kick) it becomes the airborne kick, see below |
+| Teleport | 15s | Teleport in front of the aimed target. On an airborne target (e.g. right after Lapse Blue's kick) it becomes the airborne kick, see below |
 | Six Eyes (G) | none | Needs a full awakening bar. Heals 25, lasts 60s, swaps the four skills. Bar fills as you deal damage |
 | Lapse Blue MAX | 17s | Vortex you steer by aiming, 2 seconds. 2.2 per step to the main victim (44 total), 1.1 to others, pulls everyone in |
 | Reversal Red MAX | 10s | Piercing orb, up to 100 studs, 30 damage up close falling to 7 at range. Backfires for 15 if it hits nothing |
 | Hollow Purple | 40s | 3 second charge, then rushes forward and hits everything in its path for 100, destroying terrain (range shrinks as it tunnels, see below). Does not end Six Eyes |
-| Infinite Void | 120s | Domain for 14 seconds: the dome expands for 1s, then everyone inside is stunned, cannot attack and cannot leave until it ends |
-| 0.2 Domain | 60s* | Needs and consumes Six Eyes. Stuns and disarms everyone in range, then three hits of 35, 120 and 65 (220 total); the last one is Max Purple, a huge blast and crater |
+| Infinite Void | 120s (shared with 0.2 Second Domain) | Domain for 14 seconds (you get Night Vision): the dome expands for 1s, then everyone inside is stunned, cannot attack and cannot leave until it ends |
+| 0.2 Second Domain | 60s* (shared with Infinite Void) | Needs and consumes Six Eyes. An obsidian and sculk dome flashes up for 1.5s then breaks; everyone inside stays frozen, disarmed and unable to leave while you rush at Speed XV (FOV effect turned off client-side) hitting whatever you touch: 5 every 4 ticks for 3s, then a 1s slowdown with 40 every 10 ticks, then a 2s burst with a 6 block area hit of 50 every 8 ticks |
 
-### Hollow Purple Nuke (the combo)
+### Max Purple (the combo)
 
 Kill someone with Lapse Blue MAX and the Blue orb stays where the vortex ended. While it lingers, the HUD shows
 "Hollow Purple Nuke" and the Red MAX key fires into it instead:
@@ -65,7 +65,7 @@ Kill someone with Lapse Blue MAX and the Blue orb stays where the vortex ended. 
 1. A Red orb flies from you to the Blue orb.
 2. They merge, and 2 seconds later it explodes.
 3. Damage is 100 at the centre falling to 1 at the edge of a 24 block radius, unblockable, and it hurts you too.
-4. It carves a crater (14 block radius) and uses up your whole awakening.
+4. It carves a crater (18 blocks wide, 12 up and down; `Balance.NUKE_CRATER_RADIUS_XZ` / `_Y`) and uses up your whole awakening.
 
 The guides call this the Hollow Purple Nuke (or Omnidirectional Hollow Purple).
 
@@ -93,8 +93,11 @@ The kill goes through armor. While a target is inside a finisher, other hits on 
 
 - Cast times: Lapse Blue 0.3s, Reversal Red 0.5s, Reversal Red MAX 1.2s, Hollow Purple 3s. You are slowed while casting and the orb forms in your hand.
 - Block (hold F): stops melee and projectile hits from the front, and Lapse Blue. Attacks from behind or the side go through, and
-  unblockable moves (Rapid Punches, Purple, Max Purple, domains, Blue MAX) ignore it. It soaks 8 HP of damage, then breaks (4s lockout).
+  unblockable moves (Rapid Punches, Purple, Max Purple, domains, Blue MAX) ignore it. It never wears out from damage. Reversal Red and Reversal Red MAX break through it (stun, then a 4s lockout).
 - Caught by Blue (the pull and Blue MAX) or trapped in Infinite Void / 0.2 Domain: enemies cannot deal damage.
+- Rapid Punches: after the opening kick you lock on, dash side to side and punch 8 times, ending in the launch. Punches and kicks hit 2.5x harder than the guides' numbers (`Balance.MELEE_MULT`).
+- Only one domain can be up at a time (either one blocks the other), and their cooldowns are linked. Domain walls cannot be mined or broken by Purple.
+- Move messages ("Launched - press Teleport...") now show above the ability bar instead of the vanilla action bar.
 - Normal punches and sword hits add a little to the awakening bar (full-strength swings only).
 
 ### Hollow Purple range
@@ -103,6 +106,12 @@ Purple has a horizontal and a vertical range budget of 60 blocks. Each block it 
 and 0.1 from the vertical one, and each budget only limits travel along its own axis. Blocks it breaks have a 25% chance to drop.
 
 ## Terrain destruction
+
+Reversal Red (3 block crater) and Reversal Red MAX (5 block crater where it hits a wall) also break terrain (`Balance.RED_BREAKS_BLOCKS`).
+Nothing in the kit can break vanilla's blast-resistant blocks (obsidian, crying obsidian, ancient debris, reinforced deepslate,
+netherite blocks, respawn anchors, enchanting tables, anvils, ender chests, end portal frames) or bedrock.
+Everyone caught in either domain has enchanting-table glyphs rising out of their head.
+
 
 Hollow Purple and the Hollow Purple Nuke (Max Purple) destroy blocks. The nuke's crater radius is 26 blocks. This is on by default, like the original. On a server you do
 not want wrecked, set `Balance.PURPLE_BREAKS_BLOCKS = false`: they still hurt, but leave the world alone. Removal is done
@@ -127,7 +136,7 @@ These were either not documented in anything I could find, or deliberately simpl
 - Assumed values: Limitless range (20 blocks), domain radius (35 studs), 0.2 Domain cooldown (60s*), how fast the awakening bar fills (125 damage), the 0.2 Domain input (it has its own key, H), how long the Blue orb lingers (4 seconds), the nuke's radius and crater size, the airborne kick's 2 second window, damage (7 + 3) and slam, and which finisher each move plays except Lapse Blue, Rapid Punches and Twofold Kick (those match the guides, but their timings are guesses).
 - 0.2 Domain hits everyone in range for all three phases instead of tracking a rush path.
 - Not implemented: the +20.9 bonus damage when Blue MAX kills, domain barrier HP, Hollow Purple breaking domains, (the airborne kick is now in).
-- Dying drops Six Eyes and resets the awakening bar. State is in memory only and resets on server restart.
+- Dying ends Six Eyes and costs 5% of the awakening bar (the rest is kept). State is in memory only and resets on server restart.
 - Moves also hit pets and villagers, and other players when PvP is on.
 - Player "stun" is Slowness VII plus a jump lock, since the server cannot freeze a player outright.
 
