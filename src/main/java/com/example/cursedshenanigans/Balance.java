@@ -38,7 +38,9 @@ public final class Balance {
 	/** Damage reaches from 100 at the centre down to 1 at this distance. The real radius is not published (assumed). */
 	public static final double NUKE_RADIUS = 24.0;
 	/** Radius of the crater the nuke carves, in blocks (assumed). */
-	public static final int NUKE_TERRAIN_RADIUS = 26;
+	public static final int NUKE_CRATER_RADIUS_XZ = 18;
+	/** Vertical radius of the crater (blocks up and down). The nuke no longer cuts a tall hole. */
+	public static final int NUKE_CRATER_RADIUS_Y = 12;
 
 	/** A finisher triggers when a hit's damage is at least the target's health divided by this (i.e. health may be up to 5% above the damage). */
 	public static final float FINISHER_TOLERANCE = 1.05f;
@@ -46,8 +48,8 @@ public final class Balance {
 	/** After Lapse Blue's kick launches someone, Limitless (R) performs the airborne kick for this long (assumed, 2 seconds). */
 	public static final int AIRBORNE_WINDOW_TICKS = 40;
 	/** Airborne kick damage and the extra damage when they hit the ground, Roblox units (both assumed). */
-	public static final float AIRBORNE_KICK_DAMAGE = 7f;
-	public static final float AIRBORNE_SLAM_DAMAGE = 3f;
+	public static final float AIRBORNE_KICK_DAMAGE = 17.5f;
+	public static final float AIRBORNE_SLAM_DAMAGE = 7.5f;
 
 	/** A full-strength vanilla punch or sword hit adds this many Roblox damage units to the awakening bar. */
 	public static final float PUNCH_AWAKENING_DAMAGE = 4f;
@@ -75,7 +77,33 @@ public final class Balance {
 
 	public static final int DASH_COOLDOWN_TICKS = 50;
 	public static final double DASH_SPEED = 1.6;
+	/** Dash distance multiplier while airborne. */
+	public static final double DASH_AIR_MULT = 0.55;
+
+	/** Dying costs this many points of the awakening bar (5% of the full bar). */
+	public static final float DEATH_AWAKENING_LOSS = 5f;
+
+	/** Reversal Red and Reversal Red MAX break terrain: crater radii in blocks and the chance a broken block drops. */
+	public static final boolean RED_BREAKS_BLOCKS = true;
+	public static final int RED_CRATER_RADIUS = 3;
+	public static final int RED_MAX_CRATER_RADIUS = 5;
+	public static final float RED_DROP_CHANCE = 0.15f;
 
 	/** Infinite Void builds its dome out of real blocks (restored afterwards). Set to false to use particles only. */
 	public static final boolean BLOCK_DOMAIN = true;
+
+	/** Punches and kicks hit this many times harder than the guide's numbers say (they felt far too weak at 20 HP). */
+	public static final float MELEE_MULT = 2.5f;
+
+	/** 0.2 Second Domain rush: three phases (ticks), speed amplifier (14 = Speed XV), and damage / cooldown per phase. */
+	public static final int RUSH_PHASE1_TICKS = 60;
+	public static final int RUSH_PHASE2_TICKS = 20;
+	public static final int RUSH_PHASE3_TICKS = 40;
+	public static final int RUSH_SPEED_AMPLIFIER = 14;
+	public static final float RUSH_PHASE1_DAMAGE = 5f;
+	public static final int RUSH_PHASE1_INTERVAL = 4;
+	public static final float RUSH_PHASE2_DAMAGE = 40f;
+	public static final int RUSH_PHASE2_INTERVAL = 10;
+	public static final float RUSH_PHASE3_DAMAGE = 50f;
+	public static final int RUSH_PHASE3_INTERVAL = 8;
 }
