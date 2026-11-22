@@ -16,6 +16,7 @@ public final class ModParticles {
 	public static final SimpleParticleType RED_GLOW = FabricParticleTypes.simple();
 	public static final SimpleParticleType PURPLE_GLOW = FabricParticleTypes.simple();
 	public static final SimpleParticleType VOID_WISP = FabricParticleTypes.simple();
+	public static final SimpleParticleType BLACK_SPARK = FabricParticleTypes.simple();
 
 	private ModParticles() {
 	}
@@ -25,6 +26,7 @@ public final class ModParticles {
 		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("red_glow"), RED_GLOW);
 		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("purple_glow"), PURPLE_GLOW);
 		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("void_wisp"), VOID_WISP);
+		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("black_spark"), BLACK_SPARK);
 	}
 
 	/** The custom particle for one of the kit's colours, or null for any other colour. */
@@ -34,6 +36,7 @@ public final class ModParticles {
 			case Fx.RED -> RED_GLOW;
 			case Fx.PURPLE -> PURPLE_GLOW;
 			case Fx.VOID -> VOID_WISP;
+			case Fx.BLACK -> BLACK_SPARK;
 			default -> null;
 		};
 	}
