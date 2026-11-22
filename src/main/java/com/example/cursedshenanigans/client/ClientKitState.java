@@ -13,6 +13,9 @@ public final class ClientKitState {
 	public static int awakenedTicks = 0;
 	/** Ticks left to fire Red MAX into the lingering Blue orb for the Hollow Purple Nuke. */
 	public static int comboTicks = 0;
+	/** Hint line drawn above the ability bar, and how many ticks it stays. */
+	public static String hint = "";
+	public static int hintTicks = 0;
 	public static final int[] COOLDOWNS = new int[Move.values().length];
 
 	private ClientKitState() {
@@ -36,7 +39,15 @@ public final class ClientKitState {
 		}
 	}
 
+	public static void showHint(String message) {
+		hint = message;
+		hintTicks = 70;
+	}
+
 	public static void tick() {
+		if (hintTicks > 0) {
+			hintTicks--;
+		}
 		if (awakenedTicks > 0) {
 			awakenedTicks--;
 		}
