@@ -34,6 +34,8 @@ final class KitState {
 	int busyUntil = 0;
 
 	/** Block: held state, remaining guard (HP of damage it can still soak) and the tick it works again after breaking. */
+	/** True while the player is dead, so the death penalty is only applied once per death. */
+	boolean dead = false;
 	boolean blocking = false;
 	float guard = Balance.GUARD_MAX;
 	int guardBrokenUntil = 0;
