@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -15,6 +16,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -72,7 +74,7 @@ public final class HonouredOne {
 			case BLACK_FLASH -> blackFlashFinisher(p, level, target);
 			case RED_LAUNCH -> redLaunchFinisher(p, level, target);
 			case FLASH -> {
-				level.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getY() + 1, target.getZ(), 25, 0.4, 0.6, 0.4, 0.2);
+				Fx.puff(level, Fx.PURPLE, target.getX(), target.getY() + 1, target.getZ(), 25, 0.4, 0.6, 0.4, 0.2);
 				Fx.sound(level, target.position(), SoundEvents.PLAYER_ATTACK_CRIT, 1f, 0.6f);
 				endFinisher(p, target);
 			}
@@ -104,17 +106,16 @@ public final class HonouredOne {
 		Fx.sound(level, target.position(), SoundEvents.ENDERMAN_TELEPORT, 1f, 0.4f);
 		Scheduler.repeat(0, 2, 3, i -> {
 			Vec3 c = Combat.center(target);
-			Fx.dust(level, c, Fx.VOID, 2.5f, 10, 0.5);
-			Fx.dust(level, c, Fx.RED, 2.0f, 6, 0.6);
+			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 12, 0.4, 0.5, 0.4, 0.02);
+			Fx.puff(level, Fx.RED, c.x, c.y, c.z, 8, 0.5, 0.6, 0.5, 0.05);
 		});
 		Scheduler.later(6, () -> {
 			Vec3 c = Combat.center(target);
 			Vec3 away = Combat.horizontal(target.position().subtract(p.position()));
 			endFinisher(p, target);
 			Combat.push(target, away.scale(3.0).add(0, 0.6, 0));
-			Fx.dust(level, c, Fx.VOID, 4.0f, 40, 0.8);
-			Fx.dust(level, c, Fx.RED, 3.0f, 30, 0.8);
-			level.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y, c.z, 2, 0.3, 0.3, 0.3, 0.0);
+			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 60, 0.7, 0.8, 0.7, 0.25);
+			Fx.puff(level, Fx.RED, c.x, c.y, c.z, 40, 0.8, 0.9, 0.8, 0.3);
 			Fx.sound(level, c, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.8f, 1.8f);
 		});
 	}
@@ -133,7 +134,7 @@ public final class HonouredOne {
 			endFinisher(p, target);
 			Combat.push(target, dir.scale(2.5).add(0, 0.4, 0));
 			Fx.dust(level, c, Fx.RED, 3.5f, 50, 0.8);
-			level.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y, c.z, 2, 0.3, 0.3, 0.3, 0.0);
+			Fx.puff(level, Fx.RED, c.x, c.y, c.z, 2, 0.3, 0.3, 0.3, 0.0);
 			Fx.sound(level, c, SoundEvents.WARDEN_SONIC_BOOM, 0.8f, 1.4f);
 		});
 	}
@@ -151,7 +152,7 @@ public final class HonouredOne {
 			case REVERSAL_RED_MAX -> 30;
 			case HOLLOW_PURPLE -> 70;
 			case INFINITE_VOID -> 30;
-			case ZERO_POINT_TWO -> 56;
+			case ZERO_POINT_TWO -> 125;
 			case HOLLOW_PURPLE_NUKE -> 60;
 		};
 	}
@@ -241,10 +242,10 @@ public final class HonouredOne {
 				return;
 			}
 			Combat.swing(p);
-			if (tryFinisher(p, level, target, 7.5f, false, Kind.DEBRIS)) {
+			if (tryFinisher(p, level, target, 7.5f * Balance.MELEE_MULT, false, Kind.DEBRIS)) {
 				return;
 			}
-			Combat.hit(p, target, 7.5f, false);
+			Combat.hit(p, target, 7.5f * Balance.MELEE_MULT, false);
 			if (!target.isAlive()) {
 				return;
 			}
@@ -253,8 +254,8 @@ public final class HonouredOne {
 			Combat.push(target, away.scale(0.5).add(0, 0.9, 0));
 			s.airborneTarget = target;
 			s.airborneUntil = level.getServer().getTickCount() + Balance.AIRBORNE_WINDOW_TICKS;
-			Combat.actionBar(p, "Launched - press Limitless for the airborne kick");
-			level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 1, target.getZ(), 15, 0.3, 0.4, 0.3, 0.3);
+			Combat.actionBar(p, "Launched - press Teleport for the airborne kick");
+			Fx.puff(level, Fx.BLUE, target.getX(), target.getY() + 1, target.getZ(), 15, 0.3, 0.4, 0.3, 0.3);
 			Fx.sound(level, target.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1f, 0.9f);
 		});
 	}
@@ -304,6 +305,7 @@ public final class HonouredOne {
 	private static void redExplosion(ServerPlayer p, ServerLevel level, Vec3 center) {
 		double radius = Balance.studs(15);
 		for (LivingEntity victim : Combat.inRadius(level, center, radius, p)) {
+			KitManager.breakGuard(victim); // Red breaks through Block
 			if (tryFinisher(p, level, victim, 12.5f, false, Kind.RED_LAUNCH)) {
 				continue;
 			}
@@ -311,8 +313,11 @@ public final class HonouredOne {
 			Vec3 away = Combat.horizontal(victim.position().subtract(center));
 			Combat.push(victim, away.scale(1.3).add(0, 0.45, 0));
 		}
+		if (Balance.RED_BREAKS_BLOCKS) {
+			atomizeBlocks(level, center, Balance.RED_CRATER_RADIUS, Balance.RED_DROP_CHANCE);
+		}
 		Fx.dust(level, center, Fx.RED, 3.0f, 60, radius * 0.5);
-		level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 3, 0.8, 0.8, 0.8, 0.0);
+		Fx.puff(level, Fx.RED, center.x, center.y, center.z, 3, 0.8, 0.8, 0.8, 0.0);
 		Fx.sound(level, center, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.6f, 1.5f);
 	}
 
@@ -323,21 +328,55 @@ public final class HonouredOne {
 			Combat.actionBar(p, "No target in range");
 			return false;
 		}
-		Combat.stun(target, 34);
-		Combat.castSlow(p, 34);
+		float m = Balance.MELEE_MULT;
+		int punches = 8;
+		int finalTick = 5 + 3 * punches;
+		Combat.stun(target, finalTick + 14);
 
 		boolean[] ended = {false}; // set once a finisher takes over, so the remaining hits stop
-		Scheduler.later(0, () -> strike(p, level, target, 2.0f, ended)); // spinning kick
-		Scheduler.repeat(5, 3, 6, i -> strike(p, level, target, 1.5f, ended)); // 6 punches
-		Scheduler.later(26, () -> {
-			if (!strike(p, level, target, 6.25f, ended)) {
+		Scheduler.later(0, () -> strike(p, level, target, 2.0f * m, ended)); // opening kick
+		// After the first hit the player locks on: before every punch they dash to alternating sides and face the target.
+		Scheduler.repeat(5, 3, punches, i -> {
+			if (!ended[0] && Combat.alive(p) && target.isAlive()) {
+				sideDash(p, level, target, i % 2 == 0 ? 1 : -1);
+			}
+			strike(p, level, target, 1.5f * m, ended);
+		});
+		Scheduler.later(finalTick, () -> {
+			if (!ended[0] && Combat.alive(p) && target.isAlive()) {
+				sideDash(p, level, target, 1);
+			}
+			if (!strike(p, level, target, 6.25f * m, ended)) {
 				return;
 			}
 			Vec3 away = Combat.horizontal(target.position().subtract(p.position()));
 			Combat.push(target, away.scale(1.6).add(0, 0.5, 0));
-			level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 1, target.getZ(), 30, 0.4, 0.5, 0.4, 0.5);
+			Fx.puff(level, Fx.RED, target.getX(), target.getY() + 1, target.getZ(), 30, 0.4, 0.5, 0.4, 0.5);
+			Fx.puff(level, Fx.BLACK, target.getX(), target.getY() + 1, target.getZ(), 20, 0.4, 0.5, 0.4, 0.4);
 		});
 		return true;
+	}
+
+	/** A small dash to one side of the target (about 40 degrees round), ending up facing them. Skipped if there is no room. */
+	private static void sideDash(ServerPlayer p, ServerLevel level, LivingEntity target, int sign) {
+		Vec3 toPlayer = Combat.horizontal(p.position().subtract(target.position()));
+		if (toPlayer.lengthSqr() < 1.0e-6) {
+			toPlayer = Combat.horizontal(p.getLookAngle().scale(-1));
+		}
+		double angle = sign * Math.toRadians(40);
+		double cos = Math.cos(angle);
+		double sin = Math.sin(angle);
+		Vec3 rotated = new Vec3(toPlayer.x * cos - toPlayer.z * sin, 0, toPlayer.x * sin + toPlayer.z * cos);
+		Vec3 dest = target.position().add(rotated.scale(1.7));
+		if (Combat.solidAt(level, dest.add(0, 0.5, 0)) || Combat.solidAt(level, dest.add(0, 1.5, 0))) {
+			return;
+		}
+		Fx.puff(level, Fx.RED, p.getX(), p.getY() + 1, p.getZ(), 6, 0.2, 0.4, 0.2, 0.05);
+		float yaw = (float) (Math.toDegrees(Math.atan2(target.getZ() - dest.z, target.getX() - dest.x)) - 90.0);
+		Vec3 aim = Combat.center(target).subtract(dest.add(0, 1.62, 0));
+		float pitch = (float) -Math.toDegrees(Math.atan2(aim.y, Math.sqrt(aim.x * aim.x + aim.z * aim.z)));
+		p.connection.teleport(dest.x, dest.y, dest.z, yaw, pitch);
+		Fx.puff(level, Fx.BLACK, dest.x, dest.y + 1, dest.z, 6, 0.2, 0.4, 0.2, 0.05);
 	}
 
 	private static boolean strike(ServerPlayer p, ServerLevel level, LivingEntity target, float damage, boolean[] ended) {
@@ -351,7 +390,8 @@ public final class HonouredOne {
 		Combat.anim(p, AnimPose.PUNCH, 4);
 		Combat.swing(p); // first-person arm swing for every punch
 		Combat.hit(p, target, damage, true);
-		level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 1, target.getZ(), 8, 0.3, 0.4, 0.3, 0.2);
+		Fx.puff(level, Fx.RED, target.getX(), target.getY() + 1, target.getZ(), 8, 0.3, 0.4, 0.3, 0.2);
+		Fx.puff(level, Fx.BLACK, target.getX(), target.getY() + 1, target.getZ(), 5, 0.3, 0.4, 0.3, 0.15);
 		Fx.sound(level, target.position(), SoundEvents.PLAYER_ATTACK_STRONG, 0.8f, 1.1f);
 		return true;
 	}
@@ -364,12 +404,12 @@ public final class HonouredOne {
 			return false;
 		}
 
-		if (tryFinisher(p, level, target, 6f, false, Kind.RED_LAUNCH)) {
+		if (tryFinisher(p, level, target, 6f * Balance.MELEE_MULT, false, Kind.RED_LAUNCH)) {
 			return true;
 		}
 		Combat.anim(p, AnimPose.SLAM, 6);
 		Combat.swing(p);
-		Combat.hit(p, target, 6f, false);
+		Combat.hit(p, target, 6f * Balance.MELEE_MULT, false);
 		Combat.stun(target, 16);
 		Combat.push(target, new Vec3(0, 1.0, 0));
 		Fx.sound(level, target.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1f, 0.8f);
@@ -378,14 +418,14 @@ public final class HonouredOne {
 			if (!Combat.alive(p) || !target.isAlive()) {
 				return;
 			}
-			if (tryFinisher(p, level, target, 4f, false, Kind.RED_LAUNCH)) {
+			if (tryFinisher(p, level, target, 4f * Balance.MELEE_MULT, false, Kind.RED_LAUNCH)) {
 				return;
 			}
 			Combat.swing(p);
-			Combat.hit(p, target, 4f, false);
+			Combat.hit(p, target, 4f * Balance.MELEE_MULT, false);
 			Vec3 forward = Combat.horizontal(p.getLookAngle());
 			Combat.push(target, forward.scale(1.3).add(0, -0.5, 0));
-			level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 1, target.getZ(), 20, 0.3, 0.4, 0.3, 0.4);
+			Fx.puff(level, Fx.RED, target.getX(), target.getY() + 1, target.getZ(), 20, 0.3, 0.4, 0.3, 0.4);
 			Fx.sound(level, target.position(), SoundEvents.PLAYER_ATTACK_CRIT, 1f, 0.8f);
 		});
 		return true;
@@ -460,7 +500,7 @@ public final class HonouredOne {
 			}
 			Combat.hit(p, target, Balance.AIRBORNE_KICK_DAMAGE, false);
 			Combat.push(target, new Vec3(0, -2.2, 0));
-			level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 1, target.getZ(), 20, 0.3, 0.4, 0.3, 0.4);
+			Fx.puff(level, Fx.BLUE, target.getX(), target.getY() + 1, target.getZ(), 20, 0.3, 0.4, 0.3, 0.4);
 			Fx.sound(level, target.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1f, 0.7f);
 
 			// Wait for the impact (up to a second).
@@ -504,7 +544,7 @@ public final class HonouredOne {
 		p.heal(Balance.AWAKENING_HEAL);
 
 		Fx.dust(level, p.position().add(0, 1, 0), Fx.BLUE, 2.5f, 80, 1.0);
-		level.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 1, p.getZ(), 40, 0.6, 0.9, 0.6, 0.1);
+		Fx.puff(level, Fx.BLUE, p.getX(), p.getY() + 1, p.getZ(), 40, 0.6, 0.9, 0.6, 0.1);
 		Fx.sound(level, p.position(), SoundEvents.BEACON_POWER_SELECT, 1f, 1.2f);
 		Combat.actionBar(p, "SIX EYES");
 		return true;
@@ -600,29 +640,47 @@ public final class HonouredOne {
 			if (finished[0]) {
 				return;
 			}
+			// Each tick the orb covers a 2 block segment. First find where (if anywhere) it hits solid ground,
+			// then test every entity's real bounding box (grown by the orb's size) against the segment up to that point.
+			double from = i * 2.0;
+			double to = from + 2.0;
 			boolean blocked = false;
-			for (int k = 0; k < 2 && !blocked; k++) {
-				double distance = i * 2.0 + k;
-				Vec3 pos = start.add(dir.scale(distance));
-				if (Combat.solidAt(level, pos)) {
+			for (double d = from; d <= to; d += 0.5) {
+				Vec3 sample = start.add(dir.scale(d));
+				if (Combat.solidAt(level, sample)) {
 					blocked = true;
+					to = d;
 					break;
 				}
-				Fx.redOrb(level, pos, 0.6, i * 2 + k);
-				for (LivingEntity victim : Combat.inRadius(level, pos, 1.3, p)) {
-					if (hit.add(victim)) {
-						float damage = (float) Math.max(7.0, 30.0 - 23.0 * (distance / maxDistance));
-						if (tryFinisher(p, level, victim, damage, false, Kind.RED_LAUNCH)) {
-							continue;
-						}
-						Combat.hit(p, victim, damage, false);
-						Combat.push(victim, dir.scale(1.2).add(0, 0.3, 0));
-						level.sendParticles(ParticleTypes.EXPLOSION, victim.getX(), victim.getY() + 1, victim.getZ(), 1, 0, 0, 0, 0);
-					}
+				Fx.redOrb(level, sample, 0.6, (int) (d * 2));
+			}
+			Vec3 a = start.add(dir.scale(from));
+			Vec3 b = start.add(dir.scale(to));
+			AABB search = new AABB(a, b).inflate(2.0);
+			for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, search,
+					e -> e != p && e.isAlive() && !e.isSpectator())) {
+				AABB box = victim.getBoundingBox().inflate(0.9);
+				if (hit.contains(victim) || !(box.contains(a) || box.clip(a, b).isPresent())) {
+					continue;
 				}
+				hit.add(victim);
+				float damage = (float) Math.max(7.0, 30.0 - 23.0 * (from / maxDistance));
+				KitManager.breakGuard(victim); // Red MAX breaks through Block
+				if (tryFinisher(p, level, victim, damage, false, Kind.RED_LAUNCH)) {
+					continue;
+				}
+				Combat.hit(p, victim, damage, false);
+				Combat.push(victim, dir.scale(1.2).add(0, 0.3, 0));
+				Fx.puff(level, Fx.RED, victim.getX(), victim.getY() + 1, victim.getZ(), 10, 0.3, 0.5, 0.3, 0.2);
 			}
 			if (blocked || i == steps - 1) {
 				finished[0] = true;
+				Vec3 end = start.add(dir.scale(to));
+				if (Balance.RED_BREAKS_BLOCKS && blocked) {
+					atomizeBlocks(level, end, Balance.RED_MAX_CRATER_RADIUS, Balance.RED_DROP_CHANCE);
+					Fx.puff(level, Fx.RED, end.x, end.y, end.z, 40, 1.5, 1.5, 1.5, 0.3);
+					Fx.sound(level, end, SoundEvents.LIGHTNING_BOLT_THUNDER, 1f, 1.2f);
+				}
 				if (hit.isEmpty() && Combat.alive(p)) {
 					p.hurtServer(level, level.damageSources().generic(), 15f * Balance.HP_SCALE);
 					Combat.actionBar(p, "Reversal Red backfired");
@@ -642,12 +700,34 @@ public final class HonouredOne {
 		Combat.swing(p);
 		Fx.sound(level, p.position(), SoundEvents.BEACON_ACTIVATE, 1f, 0.5f);
 
-		Scheduler.repeat(0, 2, chargeTicks / 2, i -> {
+		// Blue (left) and Red (right) start small and apart, rush together over 2/3 of the charge, merge in a flash,
+		// then the Purple orb swells until it fires.
+		int mergeTick = chargeTicks * 2 / 3;
+		Scheduler.repeat(0, 1, chargeTicks, i -> {
 			if (!Combat.alive(p)) {
 				return;
 			}
 			Vec3 center = Combat.aimPoint(p, 3.0);
-			Fx.purpleOrb(level, center, 0.3 + 1.0 * i / (chargeTicks / 2.0), i);
+			Vec3 right = p.getLookAngle().cross(new Vec3(0, 1, 0));
+			right = right.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : right.normalize();
+			if (i < mergeTick) {
+				double progress = i / (double) mergeTick;
+				double gap = 3.0 * (1.0 - progress * progress);
+				Fx.blueOrb(level, center.subtract(right.scale(gap)), 0.22, i);
+				Fx.redOrb(level, center.add(right.scale(gap)), 0.22, i);
+				if (i % 2 == 0) { // streaks behind each orb
+					Fx.puff(level, Fx.BLUE, center.x - right.x * (gap + 0.4), center.y, center.z - right.z * (gap + 0.4), 2, 0.1, 0.1, 0.1, 0.01);
+					Fx.puff(level, Fx.RED, center.x + right.x * (gap + 0.4), center.y, center.z + right.z * (gap + 0.4), 2, 0.1, 0.1, 0.1, 0.01);
+				}
+			} else if (i == mergeTick) {
+				Fx.puff(level, Fx.PURPLE, center.x, center.y, center.z, 40, 0.3, 0.3, 0.3, 0.3);
+				Fx.puff(level, Fx.BLUE, center.x, center.y, center.z, 20, 0.2, 0.2, 0.2, 0.4);
+				Fx.puff(level, Fx.RED, center.x, center.y, center.z, 20, 0.2, 0.2, 0.2, 0.4);
+				Fx.sound(level, center, SoundEvents.WARDEN_SONIC_BOOM, 0.8f, 1.6f);
+			} else {
+				double grow = (i - mergeTick) / (double) (chargeTicks - mergeTick);
+				Fx.purpleOrb(level, center, 0.5 + 1.1 * grow, i);
+			}
 		});
 
 		Scheduler.later(chargeTicks, () -> {
@@ -733,7 +813,7 @@ public final class HonouredOne {
 
 	private static boolean breakBlock(ServerLevel level, BlockPos pos, float dropChance) {
 		BlockState state = level.getBlockState(pos);
-		if (state.isAir() || state.getDestroySpeed(level, pos) < 0) {
+		if (state.isAir() || state.getDestroySpeed(level, pos) < 0 || Combat.blastResistant(state) || BlockDomain.isShell(level, pos)) {
 			return false;
 		}
 		if (dropChance > 0f && level.getRandom().nextFloat() < dropChance) {
@@ -771,7 +851,7 @@ public final class HonouredOne {
 			}
 			Fx.dust(level, c, Fx.BLUE, 3.0f, 40, 1.0);
 			Fx.debris(level, c, debris, 40, 1.2);
-			level.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y, c.z, 2, 0.4, 0.4, 0.4, 0.0);
+			Fx.puff(level, Fx.BLUE, c.x, c.y, c.z, 2, 0.4, 0.4, 0.4, 0.0);
 			Fx.sound(level, c, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.6f, 1.4f);
 		});
 	}
@@ -844,12 +924,12 @@ public final class HonouredOne {
 		Fx.dust(level, center, Fx.PURPLE, 5.0f, 200, radius * 0.4);
 		Fx.dust(level, center, Fx.BLUE, 3.0f, 60, radius * 0.4);
 		Fx.dust(level, center, Fx.RED, 3.0f, 60, radius * 0.4);
-		level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 12, radius * 0.25, radius * 0.25, radius * 0.25, 0.0);
+		Fx.puff(level, Fx.PURPLE, center.x, center.y, center.z, 12, radius * 0.25, radius * 0.25, radius * 0.25, 0.0);
 		Fx.sound(level, center, SoundEvents.WARDEN_SONIC_BOOM, 2.0f, 0.5f);
 		Fx.sound(level, center, SoundEvents.LIGHTNING_BOLT_THUNDER, 2.0f, 0.6f);
 
 		if (Balance.PURPLE_BREAKS_BLOCKS) {
-			destroySphere(level, center, Balance.NUKE_TERRAIN_RADIUS);
+			destroyCrater(level, center, Balance.NUKE_CRATER_RADIUS_XZ, Balance.NUKE_CRATER_RADIUS_Y);
 		}
 	}
 
@@ -859,14 +939,18 @@ public final class HonouredOne {
 		return (float) Math.max(1.0, 100.0 * falloff);
 	}
 
-	/** Removes a sphere of blocks one horizontal layer per tick, so a big crater does not stall the server in one tick. */
-	private static void destroySphere(ServerLevel level, Vec3 center, int radius) {
+	/**
+	 * Removes an ellipsoid of blocks (horizontal radius {@code rx}, vertical radius {@code ry}) one horizontal layer
+	 * per tick, so a big crater does not stall the server in one tick.
+	 */
+	private static void destroyCrater(ServerLevel level, Vec3 center, int rx, int ry) {
 		BlockPos origin = BlockPos.containing(center);
-		Scheduler.repeat(0, 1, radius * 2 + 1, layer -> {
-			int dy = layer - radius;
-			for (int dx = -radius; dx <= radius; dx++) {
-				for (int dz = -radius; dz <= radius; dz++) {
-					if (dx * dx + dy * dy + dz * dz > radius * radius) {
+		Scheduler.repeat(0, 1, ry * 2 + 1, layer -> {
+			int dy = layer - ry;
+			double vertical = (dy * dy) / (double) (ry * ry);
+			for (int dx = -rx; dx <= rx; dx++) {
+				for (int dz = -rx; dz <= rx; dz++) {
+					if ((dx * dx + dz * dz) / (double) (rx * rx) + vertical > 1.0) {
 						continue;
 					}
 					breakBlock(level, origin.offset(dx, dy, dz), Balance.NUKE_DROP_CHANCE);
@@ -875,27 +959,42 @@ public final class HonouredOne {
 		});
 	}
 
-	/** The Max Purple blast: the big purple explosion with its crater (damage is dealt by the move that calls it). */
-	private static void maxPurpleBlast(ServerLevel level, Vec3 center) {
-		double radius = Balance.NUKE_RADIUS;
-		Fx.dust(level, center, Fx.PURPLE, 5.0f, 200, radius * 0.4);
-		Fx.dust(level, center, Fx.BLUE, 3.0f, 60, radius * 0.4);
-		Fx.dust(level, center, Fx.RED, 3.0f, 60, radius * 0.4);
-		for (int k = 0; k < 4; k++) {
-			Fx.ring(level, center, radius * (0.2 + 0.2 * k), k, 0.4 * k, Fx.PURPLE, 2.0f, 30);
-		}
-		level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 3, 2.0, 2.0, 2.0, 0.0);
-		Fx.sound(level, center, SoundEvents.WARDEN_SONIC_BOOM, 2.0f, 0.5f);
-		Fx.sound(level, center, SoundEvents.LIGHTNING_BOLT_THUNDER, 2.0f, 0.6f);
-		if (Balance.PURPLE_BREAKS_BLOCKS) {
-			destroySphere(level, center, Balance.NUKE_TERRAIN_RADIUS);
-		}
-	}
-
 	/**
 	 * Expands a domain around you for 14 seconds. Everything caught inside is stunned until it ends,
 	 * so your other moves can finish them. The 35 stud radius is assumed.
 	 */
+	/**
+	 * Per-tick domain upkeep: adds everyone inside {@code radius} to {@code caught}, then keeps them disarmed and stunned
+	 * and pulls anyone who got past the edge (knockback, teleport) back inside.
+	 */
+	private static void trap(ServerLevel level, ServerPlayer caster, Vec3 center, double radius, Set<LivingEntity> caught,
+			int tick, boolean darken) {
+		for (LivingEntity victim : Combat.inRadius(level, center, radius, caster)) {
+			if (caught.add(victim) && victim instanceof ServerPlayer trapped) {
+				Combat.actionBar(trapped, "Trapped in the domain");
+			}
+		}
+		caught.removeIf(e -> !e.isAlive());
+		for (LivingEntity victim : caught) {
+			Combat.disarm(victim, 3);
+			if (tick % 3 == 0) {
+				Fx.glyphs(level, victim);
+			}
+			if (tick % 5 == 0) {
+				Combat.stun(victim, 15);
+				if (darken) {
+					victim.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 40, 0, false, false));
+				}
+			}
+			Vec3 offset = victim.position().subtract(center);
+			double distance = offset.length();
+			if (distance > radius - 0.8) {
+				Combat.moveTo(victim, center.add(offset.scale((radius - 1.2) / distance)));
+				Combat.push(victim, Vec3.ZERO);
+			}
+		}
+	}
+
 	private static boolean infiniteVoid(ServerPlayer p, ServerLevel level, KitState s) {
 		if (s.domainActive) {
 			Combat.actionBar(p, "Domain already active");
@@ -912,6 +1011,8 @@ public final class HonouredOne {
 		Combat.swing(p);
 		Fx.sound(level, center, SoundEvents.ELDER_GUARDIAN_CURSE, 1f, 0.6f);
 		Combat.actionBar(p, "DOMAIN EXPANSION: INFINITE VOID");
+		// The dome is dark inside, so the caster can see (only this domain, not the 0.2 Domain).
+		p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, duration + 40, 0, false, false));
 		BlockDomain[] dome = {null};
 		if (Balance.BLOCK_DOMAIN) {
 			dome[0] = BlockDomain.build(level, center.add(0, 1.0, 0), radius, expand);
@@ -937,28 +1038,8 @@ public final class HonouredOne {
 					Fx.domainInterior(level, center, radius, i);
 				}
 			}
-			if (i < expand) {
-				return;
-			}
-			// Everyone inside is trapped: stunned, unable to attack, and unable to leave the dome.
-			for (LivingEntity victim : Combat.inRadius(level, center, radius, p)) {
-				if (caught.add(victim) && victim instanceof ServerPlayer trapped) {
-					Combat.actionBar(trapped, "Trapped in Infinite Void");
-				}
-			}
-			caught.removeIf(e -> !e.isAlive());
-			for (LivingEntity victim : caught) {
-				Combat.disarm(victim, 3);
-				if (i % 5 == 0) {
-					Combat.stun(victim, 15);
-					victim.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 40, 0, false, false));
-				}
-				Vec3 offset = victim.position().subtract(center);
-				double distance = offset.length();
-				if (distance > radius - 0.8) {
-					Combat.moveTo(victim, center.add(offset.scale((radius - 1.2) / distance)));
-					Combat.push(victim, Vec3.ZERO);
-				}
+			if (i >= expand) {
+				trap(level, p, center, radius, caught, i, true);
 			}
 		});
 		Scheduler.later(duration, () -> {
@@ -974,65 +1055,121 @@ public final class HonouredOne {
 	}
 
 	/**
-	 * Brief domain followed by a three-phase rush: 35, 120 and 65 damage, 220 per person if every phase lands.
-	 * Needs Six Eyes and consumes it. The real input is not documented, so it has its own key. The radius is
-	 * assumed, and every phase is applied to everyone caught instead of tracking a rush path.
+	 * 0.2 Second Domain. A dome of obsidian and sculk flashes up for about 1.5 seconds as a visual cue, then breaks;
+	 * everyone inside stays frozen, disarmed and unable to leave for the whole rush. The caster gets a huge speed
+	 * boost (Speed XV; the client turns the FOV effect off while it lasts) and damages whatever they run into, in
+	 * three phases: a long run of weak, frequent hits; a one second slowdown with heavy, rare hits; and a final
+	 * burst with an area hit. Needs Six Eyes and consumes it.
 	 */
 	private static boolean zeroPointTwo(ServerPlayer p, ServerLevel level, KitState s) {
 		if (!s.awakened()) {
 			Combat.actionBar(p, "Requires Six Eyes");
 			return false;
 		}
+		if (s.domainActive) {
+			Combat.actionBar(p, "Domain already active");
+			return false;
+		}
 		double radius = Balance.studs(35);
-		List<LivingEntity> caught = Combat.inRadius(level, p.position(), radius, p);
-		if (caught.isEmpty()) {
+		if (Combat.inRadius(level, p.position(), radius, p).isEmpty()) {
 			Combat.actionBar(p, "No targets in range");
 			return false;
 		}
 		s.awakenedTicks = 0;
+		s.domainActive = true;
+		int token = ++s.domainToken;
 		s.dirty = true;
 
-		for (LivingEntity victim : caught) {
-			Combat.stun(victim, 50);
-			Combat.disarm(victim, 50);
-			victim.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 50, 0, false, false));
-		}
-		Vec3 domainCenter = p.position();
-		Scheduler.repeat(0, 3, 24, i -> {
-			double shown = radius * Math.min(1.0, (i + 1) / 6.0);
-			Fx.domainShell(level, domainCenter, shown, i * 3, Fx.PURPLE, Fx.RED);
-		});
-		Combat.swing(p);
-		Fx.sound(level, p.position(), SoundEvents.ELDER_GUARDIAN_CURSE, 1f, 1.2f);
-		Combat.actionBar(p, "0.2 DOMAIN");
+		Vec3 center = p.position();
+		Set<LivingEntity> caught = Collections.newSetFromMap(new IdentityHashMap<>());
+		Map<LivingEntity, Integer> lastHit = new IdentityHashMap<>();
+		int p1 = Balance.RUSH_PHASE1_TICKS;
+		int p2 = p1 + Balance.RUSH_PHASE2_TICKS;
+		int total = p2 + Balance.RUSH_PHASE3_TICKS;
 
-		float[] phaseDamage = {35f, 120f, 65f};
-		for (int phase = 0; phase < phaseDamage.length; phase++) {
-			float damage = phaseDamage[phase];
-			final boolean last = phase == phaseDamage.length - 1;
-			Scheduler.later(10 + phase * 12, () -> {
-				if (!Combat.alive(p)) {
-					return;
+		Combat.swing(p);
+		Fx.sound(level, center, SoundEvents.ELDER_GUARDIAN_CURSE, 1f, 1.2f);
+		Combat.actionBar(p, "0.2 SECOND DOMAIN");
+		BlockDomain dome = Balance.BLOCK_DOMAIN ? BlockDomain.build(level, center.add(0, 1.0, 0), radius, 6) : null;
+		Scheduler.later(30, () -> {
+			if (dome != null) {
+				dome.restore(10); // break the dome after ~1.5s
+				Fx.sound(level, center, SoundEvents.GLASS_BREAK, 2f, 0.5f);
+			}
+		});
+
+		Scheduler.repeat(0, 1, total, i -> {
+			if (s.domainToken != token) {
+				return;
+			}
+			if (!Combat.alive(p) || Combat.levelOf(p) != level) {
+				s.domainActive = false;
+				caught.clear();
+				return;
+			}
+			trap(level, p, center, radius, caught, i, false);
+
+			if (i == 0) {
+				p.addEffect(new MobEffectInstance(MobEffects.SPEED, p1, Balance.RUSH_SPEED_AMPLIFIER, false, false, false));
+			} else if (i == p1) { // phase 2: slow down
+				p.removeEffect(MobEffects.SPEED);
+				p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, p2 - p1, 3, false, false, false));
+				Fx.puff(level, Fx.PURPLE, p.getX(), p.getY() + 1, p.getZ(), 30, 0.5, 0.8, 0.5, 0.2);
+			} else if (i == p2) { // phase 3: burst
+				p.removeEffect(MobEffects.SLOWNESS);
+				p.addEffect(new MobEffectInstance(MobEffects.SPEED, total - p2, Balance.RUSH_SPEED_AMPLIFIER, false, false, false));
+				Fx.sound(level, p.position(), SoundEvents.WARDEN_SONIC_BOOM, 1f, 1.3f);
+			}
+
+			// Speed trail
+			if (i < p1 || i >= p2) {
+				Fx.puff(level, Fx.PURPLE, p.getX(), p.getY() + 1, p.getZ(), 4, 0.3, 0.6, 0.3, 0.02);
+				Fx.puff(level, Fx.RED, p.getX(), p.getY() + 0.5, p.getZ(), 2, 0.3, 0.4, 0.3, 0.02);
+			}
+
+			// Damage: contact hits in phase 1, an area slam every so often in phases 2 and 3
+			float damage;
+			int interval;
+			double reach;
+			if (i < p1) {
+				damage = Balance.RUSH_PHASE1_DAMAGE;
+				interval = Balance.RUSH_PHASE1_INTERVAL;
+				reach = 2.2;
+			} else if (i < p2) {
+				damage = Balance.RUSH_PHASE2_DAMAGE;
+				interval = Balance.RUSH_PHASE2_INTERVAL;
+				reach = 3.5;
+			} else {
+				damage = Balance.RUSH_PHASE3_DAMAGE;
+				interval = Balance.RUSH_PHASE3_INTERVAL;
+				reach = 6.0;
+			}
+			for (LivingEntity victim : caught) {
+				if (victim.distanceTo(p) > reach) {
+					continue;
 				}
-				for (LivingEntity victim : caught) {
-					if (victim.isAlive()) {
-						if (!tryFinisher(p, level, victim, damage, true, Kind.FLASH)) {
-							Combat.hit(p, victim, damage, true);
-						}
-						Fx.dust(level, Combat.center(victim), Fx.PURPLE, 3.0f, 25, 0.5);
-					}
+				Integer last = lastHit.get(victim);
+				if (last != null && i - last < interval) {
+					continue;
 				}
-				Fx.sound(level, p.position(), SoundEvents.WARDEN_SONIC_BOOM, 0.7f, 1.0f + 0.2f);
-				if (last) {
-					// The final blow is Max Purple: the big blast and crater over the caught targets.
-					Vec3 sum = Vec3.ZERO;
-					for (LivingEntity victim : caught) {
-						sum = sum.add(victim.position());
-					}
-					maxPurpleBlast(level, sum.scale(1.0 / caught.size()));
+				lastHit.put(victim, i);
+				if (!tryFinisher(p, level, victim, damage, true, Kind.FLASH)) {
+					Combat.hit(p, victim, damage, true);
+					Combat.push(victim, Vec3.ZERO); // frozen: no knockback
 				}
-			});
-		}
+				Fx.puff(level, Fx.PURPLE, victim.getX(), victim.getY() + 1, victim.getZ(), 12, 0.3, 0.5, 0.3, 0.3);
+				Fx.puff(level, Fx.RED, victim.getX(), victim.getY() + 1, victim.getZ(), 6, 0.3, 0.5, 0.3, 0.3);
+				Fx.sound(level, victim.position(), SoundEvents.PLAYER_ATTACK_STRONG, 0.8f, 0.8f);
+			}
+		});
+		Scheduler.later(total, () -> {
+			if (s.domainToken == token) {
+				s.domainActive = false;
+				caught.clear();
+				p.removeEffect(MobEffects.SPEED);
+				p.removeEffect(MobEffects.SLOWNESS);
+			}
+		});
 		return true;
 	}
 }
