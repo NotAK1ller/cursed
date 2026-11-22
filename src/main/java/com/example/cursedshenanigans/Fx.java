@@ -19,8 +19,15 @@ public final class Fx {
 	public static final int RED = 0xFF2A2A;
 	public static final int PURPLE = 0xB040FF;
 	public static final int VOID = 0x14101E;
+	/** Black Flash black (rendered with the black_spark particle: a black core with a red rim). */
+	public static final int BLACK = 0x050505;
 
 	private Fx() {
+	}
+
+	/** A burst of the kit's coloured glow particles (replaces white vanilla puffs and crit sparks). */
+	public static void puff(ServerLevel level, int color, double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
+		level.sendParticles(opts(color, 1.5f), x, y, z, count, dx, dy, dz, speed);
 	}
 
 	/** The glowing custom particle for the kit colours, plain coloured dust for anything else. */
@@ -128,7 +135,7 @@ public final class Fx {
 		for (int k = 0; k < 6; k++) {
 			double a = level.getRandom().nextDouble() * Math.PI * 2;
 			double r = radius * Math.sqrt(level.getRandom().nextDouble());
-			level.sendParticles(ParticleTypes.END_ROD, c.x + Math.cos(a) * r, c.y + 0.5 + level.getRandom().nextDouble() * radius * 0.7, c.z + Math.sin(a) * r, 1, 0, 0, 0, 0.0);
+			level.sendParticles(opts(accent, 1.4f), c.x + Math.cos(a) * r, c.y + 0.5 + level.getRandom().nextDouble() * radius * 0.7, c.z + Math.sin(a) * r, 1, 0, 0, 0, 0.0);
 		}
 	}
 
@@ -148,7 +155,19 @@ public final class Fx {
 			double a = level.getRandom().nextDouble() * Math.PI * 2;
 			double r = (radius - 1.0) * Math.sqrt(level.getRandom().nextDouble());
 			double y = c.y + 0.5 + level.getRandom().nextDouble() * radius * 0.8;
-			level.sendParticles(k % 2 == 0 ? ParticleTypes.END_ROD : opts(VOID, 1.5f), c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r, 1, 0, 0, 0, 0.0);
+			level.sendParticles(opts(k % 2 == 0 ? 0x8A5CFF : VOID, 1.5f), c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r, 1, 0, 0, 0, 0.0);
+		}
+	}
+
+	/** Enchanting-table glyphs that shoot out of the top of an entity's head (used on everyone caught in a domain). */
+	public static void glyphs(ServerLevel level, net.minecraft.world.entity.LivingEntity entity) {
+		for (int k = 0; k < 2; k++) {
+			double ox = (level.getRandom().nextDouble() - 0.5) * 0.4;
+			double oz = (level.getRandom().nextDouble() - 0.5) * 0.4;
+			// Enchant particles fly from (spawn + velocity) back to the spawn point, so spawn above the head and aim down:
+			// they start at the head and rise out of it.
+			level.sendParticles(ParticleTypes.ENCHANT, entity.getX() + ox, entity.getY() + entity.getBbHeight() + 1.0, entity.getZ() + oz,
+					0, ox, -1.0, oz, 1.0);
 		}
 	}
 }
