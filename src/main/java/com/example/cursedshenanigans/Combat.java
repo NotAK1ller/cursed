@@ -34,7 +34,7 @@ public final class Combat {
 	}
 
 	public static void actionBar(ServerPlayer player, String message) {
-		player.sendSystemMessage(Component.literal(message), true);
+		ServerPlayNetworking.send(player, new com.example.cursedshenanigans.net.HintPayload(message));
 	}
 
 	/**
@@ -61,6 +61,26 @@ public final class Combat {
 			KitManager.addAwakening(attacker, robloxDamage);
 		}
 		return hurt;
+	}
+
+	/** Blocks no move can break: vanilla's blast-resistant blocks (the ones explosions cannot destroy). */
+	private static final java.util.Set<net.minecraft.world.level.block.Block> BLAST_RESISTANT = java.util.Set.of(
+			net.minecraft.world.level.block.Blocks.OBSIDIAN,
+			net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN,
+			net.minecraft.world.level.block.Blocks.ANCIENT_DEBRIS,
+			net.minecraft.world.level.block.Blocks.REINFORCED_DEEPSLATE,
+			net.minecraft.world.level.block.Blocks.NETHERITE_BLOCK,
+			net.minecraft.world.level.block.Blocks.RESPAWN_ANCHOR,
+			net.minecraft.world.level.block.Blocks.ENCHANTING_TABLE,
+			net.minecraft.world.level.block.Blocks.ANVIL,
+			net.minecraft.world.level.block.Blocks.CHIPPED_ANVIL,
+			net.minecraft.world.level.block.Blocks.DAMAGED_ANVIL,
+			net.minecraft.world.level.block.Blocks.ENDER_CHEST,
+			net.minecraft.world.level.block.Blocks.END_PORTAL_FRAME
+	);
+
+	public static boolean blastResistant(net.minecraft.world.level.block.state.BlockState state) {
+		return BLAST_RESISTANT.contains(state.getBlock());
 	}
 
 	/** True while {@link #hit} applies an unblockable move: Block must not stop it. */
