@@ -7,9 +7,12 @@ import com.example.cursedshenanigans.Move;
 import com.example.cursedshenanigans.net.AnimPayload;
 import com.example.cursedshenanigans.net.BlockPayload;
 import com.example.cursedshenanigans.net.DashPayload;
+import com.example.cursedshenanigans.net.HintPayload;
 import com.example.cursedshenanigans.net.KitSyncPayload;
 import com.example.cursedshenanigans.net.UseMovePayload;
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.ArrayList;
+import java.util.List;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -48,10 +51,11 @@ public class CursedShenanigansClient implements ClientModInitializer {
 	// ---- HUD layout, in GUI pixels. The awakening bar sits HUD_BOTTOM_OFFSET above the bottom of the screen and the
 	// ability slots stack on top of it. 62 clears the hotbar, XP bar, hearts and hunger (and one extra row of armor
 	// or absorption). Raise it if your status bars stack higher.
-	private static final int HUD_BOTTOM_OFFSET = 56;
+	private static final int HUD_BOTTOM_OFFSET = 50;
 	private static final int SLOT_COUNT = 6;
-	private static final int SLOT_MAX_WIDTH = 44;
-	private static final int SLOT_HEIGHT = 21;
+	private static final int SLOT_MAX_WIDTH = 54;
+	/** Slot height depends on how many lines the longest move name needs; recomputed every frame. */
+	private static int slotHeight = 30;
 	private static final int SLOT_GAP = 2;
 	private static final int BAR_HEIGHT = 4;
 
@@ -66,6 +70,7 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		ParticleProviderRegistry.getInstance().register(ModParticles.RED_GLOW, EndRodParticle.Provider::new);
 		ParticleProviderRegistry.getInstance().register(ModParticles.PURPLE_GLOW, EndRodParticle.Provider::new);
 		ParticleProviderRegistry.getInstance().register(ModParticles.VOID_WISP, EndRodParticle.Provider::new);
+		ParticleProviderRegistry.getInstance().register(ModParticles.BLACK_SPARK, EndRodParticle.Provider::new);
 
 		for (Input input : Input.ALL) {
 			KEYS[input.id()] = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -83,6 +88,8 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		blockKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key." + CursedShenanigans.MOD_ID + ".block", InputConstants.Type.KEYBOARD, InputConstants.KEY_F, CATEGORY));
 
+		ClientPlayNetworking.registerGlobalReceiver(HintPayload.TYPE,
+				(payload, context) -> ClientKitState.showHint(payload.message()));
 		ClientPlayNetworking.registerGlobalReceiver(AnimPayload.TYPE,
 				(payload, context) -> ClientAnim.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(KitSyncPayload.TYPE,
@@ -91,6 +98,7 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			ClientKitState.tick();
 			ClientAnim.tick();
+			updateFovEffects(client);
 			if (client.player == null) {
 				return;
 			}
@@ -134,20 +142,37 @@ public class CursedShenanigansClient implements ClientModInitializer {
 
 		// The HUD is drawn in GUI pixels, so it already follows the GUI Scale setting. On large GUI scales the
 		// screen has fewer GUI pixels, so the slots shrink to fit (at most a third of the screen width).
-		int slotW = Math.min(SLOT_MAX_WIDTH, (screenW / 3 - SLOT_GAP * (SLOT_COUNT - 1)) / SLOT_COUNT);
-		slotW = Math.max(30, slotW);
+		int slotW = Math.min(SLOT_MAX_WIDTH, (screenW - 24 - SLOT_GAP * (SLOT_COUNT - 1)) / SLOT_COUNT);
+		slotW = Math.max(34, slotW);
 		int totalW = slotW * SLOT_COUNT + SLOT_GAP * (SLOT_COUNT - 1);
 		int left = (screenW - totalW) / 2;
 
+		// Move names wrap onto up to three lines; the slots grow just enough for the longest one.
+		Input[] slotInputs = {
+				Input.SLOT_1, Input.SLOT_2, Input.SLOT_3, Input.SLOT_4, Input.SPECIAL,
+				awakened ? Input.ZERO_POINT_TWO : Input.AWAKEN
+		};
+		int maxLines = 1;
+		for (Input in : slotInputs) {
+			Move named = in == Input.SLOT_2 && awakened && combo ? Move.HOLLOW_PURPLE_NUKE : in.move(awakened);
+			maxLines = Math.max(maxLines, Math.min(3, wrap(mc, named.shortName, slotW - 4).size()));
+		}
+		slotHeight = 12 + maxLines * 9 + 2;
+
 		int barY = screenH - HUD_BOTTOM_OFFSET;
-		int slotsY = barY - 3 - SLOT_HEIGHT;
+		int slotsY = barY - 3 - slotHeight;
 		int labelY = slotsY - 10;
+
+		// Hint line (move messages such as "Launched - press Teleport"), above everything else
+		if (ClientKitState.hintTicks > 0 && !ClientKitState.hint.isEmpty()) {
+			drawCentered(graphics, mc, ClientKitState.hint, screenW / 2, labelY - 12, 0xFFFFE8A0);
+		}
 
 		// Status line above the slots
 		String label;
 		int labelColor;
 		if (combo) {
-			label = "[" + keyName(Input.SLOT_2) + "] Hollow Purple Nuke  " + ((ClientKitState.comboTicks + 19) / 20) + "s";
+			label = "[" + keyName(Input.SLOT_2) + "] Max Purple  " + ((ClientKitState.comboTicks + 19) / 20) + "s";
 			labelColor = COLOR_COMBO;
 		} else if (awakened) {
 			label = "Six Eyes  " + ((ClientKitState.awakenedTicks + 19) / 20) + "s";
@@ -212,27 +237,69 @@ public class CursedShenanigansClient implements ClientModInitializer {
 			border = COLOR_READY;
 		}
 
-		graphics.fill(x - 1, y - 1, x + w + 1, y + SLOT_HEIGHT + 1, border);
-		graphics.fill(x, y, x + w, y + SLOT_HEIGHT, 0xE0101018);
+		graphics.fill(x - 1, y - 1, x + w + 1, y + slotHeight + 1, border);
+		graphics.fill(x, y, x + w, y + slotHeight, 0xE0101018);
 
 		if (input == Input.AWAKEN && !usable) {
 			// Rises from the bottom as the awakening bar fills
-			int rise = (int) (SLOT_HEIGHT * Math.min(1f, ClientKitState.awakeningBar / Balance.MAX_AWAKENING));
-			graphics.fill(x, y + SLOT_HEIGHT - rise, x + w, y + SLOT_HEIGHT, 0x503A7BFF);
+			int rise = (int) (slotHeight * Math.min(1f, ClientKitState.awakeningBar / Balance.MAX_AWAKENING));
+			graphics.fill(x, y + slotHeight - rise, x + w, y + slotHeight, 0x503A7BFF);
 		}
 		if (cooldown > 0) {
 			// Dark cover that shrinks as the cooldown runs out
-			int cover = (int) (SLOT_HEIGHT * Math.min(1f, cooldown / (float) total));
+			int cover = (int) (slotHeight * Math.min(1f, cooldown / (float) total));
 			graphics.fill(x, y, x + w, y + cover, 0xB0000000);
 		}
 
 		int textColor = usable ? 0xFFE6D5FF : 0xFF8A8A96;
 		drawCentered(graphics, mc, "[" + keyName(input) + "]", x + w / 2, y + 2, textColor);
-		drawCentered(graphics, mc, move.shortName, x + w / 2, y + 11, usable ? 0xFFFFFFFF : 0xFF8A8A96);
+		List<String> nameLines = wrap(mc, move.shortName, w - 4);
+		for (int line = 0; line < Math.min(3, nameLines.size()); line++) {
+			drawCentered(graphics, mc, nameLines.get(line), x + w / 2, y + 12 + line * 9, usable ? 0xFFFFFFFF : 0xFF8A8A96);
+		}
 		if (cooldown > 0) {
 			String seconds = ((cooldown + 19) / 20) + "s";
 			graphics.text(mc.font, seconds, x + w - mc.font.width(seconds) - 2, y + 2, 0xFFFFFFFF, true);
 		}
+	}
+
+	private static boolean fovSaved = false;
+	private static double savedFovScale = 1.0;
+
+	/** While the 0.2 Domain's Speed XV is active the FOV effect scale is set to 0 (so the screen does not stretch), then restored. */
+	private static void updateFovEffects(Minecraft client) {
+		boolean rushing = false;
+		if (client.player != null) {
+			net.minecraft.world.effect.MobEffectInstance speed = client.player.getEffect(net.minecraft.world.effect.MobEffects.SPEED);
+			rushing = speed != null && speed.getAmplifier() >= 10;
+		}
+		if (rushing && !fovSaved) {
+			savedFovScale = client.options.fovEffectScale().get();
+			client.options.fovEffectScale().set(0.0);
+			fovSaved = true;
+		} else if (!rushing && fovSaved) {
+			client.options.fovEffectScale().set(savedFovScale);
+			fovSaved = false;
+		}
+	}
+
+	/** Greedy word wrap using the real font widths. */
+	private static List<String> wrap(Minecraft mc, String text, int maxWidth) {
+		List<String> lines = new ArrayList<>();
+		StringBuilder current = new StringBuilder();
+		for (String word : text.split(" ")) {
+			String candidate = current.length() == 0 ? word : current + " " + word;
+			if (current.length() > 0 && mc.font.width(candidate) > maxWidth) {
+				lines.add(current.toString());
+				current = new StringBuilder(word);
+			} else {
+				current = new StringBuilder(candidate);
+			}
+		}
+		if (current.length() > 0) {
+			lines.add(current.toString());
+		}
+		return lines;
 	}
 
 	private static void drawCentered(GuiGraphicsExtractor graphics, Minecraft mc, String text, int centerX, int y, int color) {
