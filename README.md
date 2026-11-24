@@ -52,10 +52,10 @@ Damage is in the original game's units (out of 100 HP).
 | Teleport | 15s | Teleport in front of the aimed target. On an airborne target (e.g. right after Lapse Blue's kick) it becomes the airborne kick, see below |
 | Six Eyes (G) | none | Needs a full awakening bar. Heals 25, lasts 60s, swaps the four skills. Bar fills as you deal damage |
 | Lapse Blue MAX | 17s | Vortex you steer by aiming, 2 seconds. 2.2 per step to the main victim (44 total), 1.1 to others, pulls everyone in |
-| Reversal Red MAX | 10s | Piercing orb, up to 100 studs, 30 damage up close falling to 7 at range. Backfires for 15 if it hits nothing |
+| Reversal Red MAX | 10s | Piercing orb, up to 100 studs, 30 damage up close falling to 7 at range. Backfires for 15 only if it flies its whole range through open air and touches nothing. Press Teleport (R) after X for the Red return combo (below) |
 | Hollow Purple | 40s | 3 second charge, then rushes forward and hits everything in its path for 100, destroying terrain (range shrinks as it tunnels, see below). Does not end Six Eyes |
 | Infinite Void | 120s (shared with 0.2 Second Domain) | Domain for 14 seconds (you get Night Vision): the dome expands for 1s, then everyone inside is stunned, cannot attack and cannot leave until it ends |
-| 0.2 Second Domain | 60s* (shared with Infinite Void) | Needs and consumes Six Eyes. An obsidian and sculk dome flashes up for 1.5s then breaks; everyone inside stays frozen, disarmed and unable to leave while you rush at Speed XV (FOV effect turned off client-side) hitting whatever you touch: 5 every 4 ticks for 3s, then a 1s slowdown with 40 every 10 ticks, then a 2s burst with a 6 block area hit of 50 every 8 ticks |
+| 0.2 Second Domain | 60s* (shared with Infinite Void) | Needs and consumes Six Eyes. A black concrete dome flashes up for 1.5s then breaks; everyone inside stays frozen, disarmed and unable to leave while you rush at Speed XV (FOV effect turned off client-side) hitting whatever you touch: 5 every 4 ticks for 3s, then a 1s slowdown with 40 every 10 ticks, then a 2s burst with a 6 block area hit of 50 every 8 ticks |
 
 ### Max Purple (the combo)
 
@@ -65,7 +65,7 @@ Kill someone with Lapse Blue MAX and the Blue orb stays where the vortex ended. 
 1. A Red orb flies from you to the Blue orb.
 2. They merge, and 2 seconds later it explodes.
 3. Damage is 100 at the centre falling to 1 at the edge of a 24 block radius, unblockable, and it hurts you too.
-4. It carves a crater (18 blocks wide, 12 up and down; `Balance.NUKE_CRATER_RADIUS_XZ` / `_Y`) and uses up your whole awakening.
+4. It carves a crater (16 blocks wide, 7 up and down; `Balance.NUKE_CRATER_RADIUS_XZ` / `_Y`) and uses up your whole awakening.
 
 The guides call this the Hollow Purple Nuke (or Omnidirectional Hollow Purple).
 
@@ -113,7 +113,7 @@ netherite blocks, respawn anchors, enchanting tables, anvils, ender chests, end 
 Everyone caught in either domain has enchanting-table glyphs rising out of their head.
 
 
-Hollow Purple and the Hollow Purple Nuke (Max Purple) destroy blocks. The nuke's crater radius is 26 blocks. This is on by default, like the original. On a server you do
+Hollow Purple and the Hollow Purple Nuke (Max Purple) destroy blocks. The nuke's crater is 16 blocks wide and 7 up and down. This is on by default, like the original. On a server you do
 not want wrecked, set `Balance.PURPLE_BREAKS_BLOCKS = false`: they still hurt, but leave the world alone. Removal is done
 one layer per tick so a crater does not stall the server. Bedrock and other unbreakable blocks are skipped. Destroyed
 blocks do not drop items and nothing is logged, so be careful on worlds you care about.
@@ -122,7 +122,7 @@ blocks do not drop items and nothing is logged, so be careful on worlds you care
 
 - Particles: Blue, Red, Purple and the void use custom textured particles (`assets/cursedshenanigans/textures/particle/`, generated
   16x16 glow sprites you can replace with your own art) arranged into rotating rings, helixes and orbits.
-- Infinite Void builds a real dome of obsidian with scattered sculk (a hollow sphere, 1 block thick) that replaces whatever is there
+- Infinite Void builds a real dome of black concrete (a hollow sphere, 1 block thick, plus a black floor) that replaces whatever is there
   and puts it all back when the domain ends (or when the caster dies / the server stops). Chests and other block-entity blocks are left alone.
   If the server crashes mid-domain the shell stays. Set `Balance.BLOCK_DOMAIN = false` for a particle-only dome. The 0.2 Domain stays particle-only.
 - First-person animation: the server sends arm poses (punch, charge, fire, slam), `client/ClientAnim` computes the arm transform, and
@@ -207,3 +207,16 @@ If the compiler flags something, paste the error and it is usually a one-line re
 - Key slots and HP: https://jjsdle.net/characters/honored-one
 - Hollow Purple Nuke and Lapse Blue finisher: https://www.gamesteed.org/guide/roblox-full-gojo-guide-jujutsu-shenanigans
 - Hollow Purple combo description: https://www.gamezebo.com/walkthroughs/jujutsu-shenanigans-gojo/
+
+
+## Added later
+
+- **Reversal Red MAX + Teleport (R):** press R after X (while it charges or flies). When the beam ends a small Red flies back to you. It homes in on you,
+  but where you look pulls it sideways, so you can steer it into enemies. The first enemy it touches is thrown to hover in front of you and takes a
+  Black Flash (35, unblockable). If that would kill, it is a much bigger Black Flash finisher instead. `Balance.RED_RETURN_*`.
+- **Cast in the air:** Lapse Blue MAX, Reversal Red MAX (and its return orb) and Hollow Purple lift you a little and hold you in the air while they cast or run.
+- **Lapse Blue MAX** hits much harder (`Balance.BLUE_MAX_*_STEP`) and, if the main victim ends up airborne, Teleport (R) does the airborne kick.
+- **Rapid Punches:** you cannot be hurt while the combo plays out.
+- **Domains:** black concrete dome and floor, red and blue streaks, huge white paint splotches (`white_splotch` particle). From inside there is no visible wall.
+- **Commands (for testing):** `/resetcooldowns` and `/infiniteawakening` (toggle). Anyone can use them; remove `ModCommands.register()` to disable.
+- **Deaths:** whatever dies is thrown away from the killer. A true ragdoll is not possible from a server-side mod.

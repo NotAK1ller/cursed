@@ -30,6 +30,23 @@ final class KitState {
 	net.minecraft.world.entity.LivingEntity airborneTarget = null;
 	int airborneUntil = 0;
 
+	/**
+	 * Reversal Red MAX + Teleport combo. Pressing Teleport before {@code redMaxWindowUntil} marks the beam to send a
+	 * Red back toward you once it ends; {@code redMaxEnd} is where the beam stopped (null while it is still flying).
+	 */
+	int redMaxWindowUntil = 0;
+	boolean redMaxReturnWanted = false;
+	Vec3 redMaxEnd = null;
+	ServerLevel redMaxLevel = null;
+
+	/** Hovering: moves cast in the air hold you up (no gravity) until {@code hoverUntil}; {@code hoverRise} ticks of lift remain. */
+	boolean hovering = false;
+	int hoverUntil = 0;
+	int hoverRise = 0;
+
+	/** Testing command: stay awakened forever. */
+	boolean infiniteAwakening = false;
+
 	/** Server tick until which another move cannot be started (the current one is still casting). */
 	int busyUntil = 0;
 

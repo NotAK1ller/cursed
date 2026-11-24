@@ -107,6 +107,26 @@ public final class Combat {
 
 	public static void clearDisarmed() {
 		DISARMED.clear();
+		PROTECTED.clear();
+	}
+
+	/** Entities that cannot be hurt until the given scheduler tick (the caster during Rapid Punches). */
+	private static final Map<LivingEntity, Long> PROTECTED = new IdentityHashMap<>();
+
+	public static void protect(LivingEntity entity, int ticks) {
+		PROTECTED.merge(entity, Scheduler.now() + ticks, Math::max);
+	}
+
+	public static boolean isProtected(LivingEntity entity) {
+		Long until = PROTECTED.get(entity);
+		if (until == null) {
+			return false;
+		}
+		if (Scheduler.now() >= until) {
+			PROTECTED.remove(entity);
+			return false;
+		}
+		return true;
 	}
 
 	/** Swings the main hand, which also plays the first-person arm swing for the player. */

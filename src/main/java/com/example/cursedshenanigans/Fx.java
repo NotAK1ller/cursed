@@ -139,23 +139,59 @@ public final class Fx {
 		}
 	}
 
-	/** Drifting void wisps and stars inside a block-built dome, plus the ground glyph. */
+	/**
+	 * Inside a block-built dome: purple glyph rings on the black floor, drifting stars, red and blue lines streaking
+	 * through the dark, and the occasional huge white paint splotch. There is deliberately nothing drawn at the wall,
+	 * so from inside the dome has no visible edge. Call every few ticks; {@code t} drives the animation.
+	 */
 	public static void domainInterior(ServerLevel level, Vec3 c, double radius, int t) {
 		double spin = t * 0.02;
-		ring(level, new Vec3(c.x, c.y + 0.1, c.z), radius - 1.0, -spin * 2, 0.0, 0x8A5CFF, 1.6f, Math.max(24, (int) (radius * 3)));
-		ring(level, new Vec3(c.x, c.y + 0.1, c.z), radius * 0.55, spin * 3, 0.0, VOID, 1.6f, Math.max(16, (int) (radius * 2)));
+		double inner = radius - 3.0;
+		ring(level, new Vec3(c.x, c.y + 0.1, c.z), inner * 0.55, spin * 3, 0.0, VOID, 1.6f, Math.max(16, (int) (radius * 2)));
+		ring(level, new Vec3(c.x, c.y + 0.1, c.z), inner * 0.25, -spin * 4, 0.0, 0x8A5CFF, 1.4f, 12);
 		for (int arm = 0; arm < 3; arm++) {
-			for (int k = 1; k <= 8; k++) {
+			for (int k = 1; k <= 6; k++) {
 				double a = spin * 2 + arm * Math.PI * 2 / 3 + k * 0.35;
-				double r = (radius - 1.0) * k / 8.0;
+				double r = inner * 0.55 * k / 6.0;
 				level.sendParticles(opts(0x8A5CFF, 1.2f), c.x + Math.cos(a) * r, c.y + 0.1, c.z + Math.sin(a) * r, 1, 0, 0, 0, 0.0);
 			}
 		}
-		for (int k = 0; k < 10; k++) {
+		for (int k = 0; k < 8; k++) {
 			double a = level.getRandom().nextDouble() * Math.PI * 2;
-			double r = (radius - 1.0) * Math.sqrt(level.getRandom().nextDouble());
-			double y = c.y + 0.5 + level.getRandom().nextDouble() * radius * 0.8;
+			double r = inner * Math.sqrt(level.getRandom().nextDouble());
+			double y = c.y + 0.5 + level.getRandom().nextDouble() * radius * 0.7;
 			level.sendParticles(opts(k % 2 == 0 ? 0x8A5CFF : VOID, 1.5f), c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r, 1, 0, 0, 0, 0.0);
+		}
+		streaks(level, c, inner, 3);
+		if (t % 12 == 0) {
+			splotches(level, c, inner, 2);
+		}
+	}
+
+	/** Red and blue lines that streak through a domain: short trails of glow particles all flying the same way. */
+	public static void streaks(ServerLevel level, Vec3 c, double radius, int count) {
+		for (int k = 0; k < count; k++) {
+			int color = level.getRandom().nextBoolean() ? BLUE : RED;
+			double a = level.getRandom().nextDouble() * Math.PI * 2;
+			double r = radius * Math.sqrt(level.getRandom().nextDouble());
+			double y = c.y + 1.0 + level.getRandom().nextDouble() * radius * 0.7;
+			Vec3 start = new Vec3(c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r);
+			Vec3 dir = new Vec3(level.getRandom().nextDouble() - 0.5, (level.getRandom().nextDouble() - 0.5) * 0.4,
+					level.getRandom().nextDouble() - 0.5).normalize();
+			for (int j = 0; j < 7; j++) {
+				Vec3 at = start.add(dir.scale(j * 0.7));
+				level.sendParticles(opts(color, 1.0f), at.x, at.y, at.z, 0, dir.x, dir.y, dir.z, 0.9);
+			}
+		}
+	}
+
+	/** Huge white paint splotches hanging in the dark, like the anime's domain. They sit still and fade by themselves. */
+	public static void splotches(ServerLevel level, Vec3 c, double radius, int count) {
+		for (int k = 0; k < count; k++) {
+			double a = level.getRandom().nextDouble() * Math.PI * 2;
+			double r = radius * Math.sqrt(level.getRandom().nextDouble());
+			double y = c.y + 1.5 + level.getRandom().nextDouble() * radius * 0.6;
+			level.sendParticles(ModParticles.WHITE_SPLOTCH, c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r, 1, 0, 0, 0, 0.0);
 		}
 	}
 

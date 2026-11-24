@@ -38,9 +38,9 @@ public final class Balance {
 	/** Damage reaches from 100 at the centre down to 1 at this distance. The real radius is not published (assumed). */
 	public static final double NUKE_RADIUS = 24.0;
 	/** Radius of the crater the nuke carves, in blocks (assumed). */
-	public static final int NUKE_CRATER_RADIUS_XZ = 18;
+	public static final int NUKE_CRATER_RADIUS_XZ = 16;
 	/** Vertical radius of the crater (blocks up and down). The nuke no longer cuts a tall hole. */
-	public static final int NUKE_CRATER_RADIUS_Y = 12;
+	public static final int NUKE_CRATER_RADIUS_Y = 7;
 
 	/** A finisher triggers when a hit's damage is at least the target's health divided by this (i.e. health may be up to 5% above the damage). */
 	public static final float FINISHER_TOLERANCE = 1.05f;
@@ -106,4 +106,21 @@ public final class Balance {
 	public static final int RUSH_PHASE2_INTERVAL = 10;
 	public static final float RUSH_PHASE3_DAMAGE = 50f;
 	public static final int RUSH_PHASE3_INTERVAL = 8;
+
+	/** Lapse Blue MAX damage per step (20 steps over two seconds), Roblox units: main victim and everyone else caught. */
+	public static final float BLUE_MAX_PRIMARY_STEP = 8f;
+	public static final float BLUE_MAX_OTHER_STEP = 4f;
+
+	/** Reversal Red MAX only backfires when the orb flew its whole range through open air without touching anything. */
+	public static final boolean RED_MAX_BACKFIRE = true;
+	public static final float RED_MAX_BACKFIRE_DAMAGE = 15f;
+
+	/** Reversal Red MAX + Teleport combo: press Teleport within this many ticks after the cast starts (cast is 24 ticks). */
+	public static final int RED_RETURN_WINDOW_TICKS = 40;
+	/** The returning orb's speed (blocks per tick), how far sideways your aim can push it per tick, and how long it lives. */
+	public static final double RED_RETURN_SPEED = 1.3;
+	public static final double RED_RETURN_STEER = 0.5;
+	public static final int RED_RETURN_LIFETIME_TICKS = 80;
+	/** Black Flash that ends the combo, Roblox units (unblockable). */
+	public static final float RED_RETURN_BLACKFLASH_DAMAGE = 35f;
 }

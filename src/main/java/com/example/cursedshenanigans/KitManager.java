@@ -61,6 +61,11 @@ public final class KitManager {
 				}
 			} else if (s.dead) {
 				s.dead = false;
+			} else if (s.infiniteAwakening) {
+				if (s.awakenedTicks != Balance.AWAKENED_DURATION_TICKS) {
+					s.awakenedTicks = Balance.AWAKENED_DURATION_TICKS;
+					s.dirty = true;
+				}
 			} else if (s.awakenedTicks > 0) {
 				s.awakenedTicks--;
 				if (s.awakenedTicks == 0) {
@@ -69,8 +74,71 @@ public final class KitManager {
 				}
 			}
 			blockUpkeep(player, s, now);
+			hoverUpkeep(player, s, now);
 			sync(player, s, now);
 		}
+	}
+
+	/**
+	 * Casting a big move in the air: floats you up a little and holds you there (no gravity) for {@code ticks}.
+	 * Does nothing if you are on the ground, so ground casts behave as before.
+	 */
+	public static void hover(ServerPlayer player, int ticks) {
+		if (!Combat.alive(player) || player.onGround()) {
+			return;
+		}
+		KitState s = state(player);
+		int now = Combat.levelOf(player).getServer().getTickCount();
+		s.hoverUntil = Math.max(s.hoverUntil, now + ticks);
+		if (!s.hovering) {
+			s.hovering = true;
+			s.hoverRise = 4;
+			player.setNoGravity(true);
+		}
+	}
+
+	/** Lets a hovering player fall again right away. */
+	public static void endHover(ServerPlayer player) {
+		KitState s = STATES.get(player.getUUID());
+		if (s != null) {
+			s.hoverUntil = 0;
+		}
+	}
+
+	private static void hoverUpkeep(ServerPlayer player, KitState s, int now) {
+		if (s.hovering) {
+			if (!player.isAlive() || now >= s.hoverUntil) {
+				s.hovering = false;
+				s.hoverRise = 0;
+				player.setNoGravity(false);
+			} else if (s.hoverRise > 0) {
+				s.hoverRise--;
+				// A short lift (about 0.6 blocks), then the last tick cancels the upward speed so you stay put.
+				Combat.push(player, s.hoverRise > 0 ? new Vec3(0, 0.2, 0) : Vec3.ZERO);
+			}
+		} else if (player.isNoGravity() && !player.isSpectator()) {
+			player.setNoGravity(false); // cleans up a hover flag left over from before a restart or disconnect
+		}
+	}
+
+	/** Testing command: every cooldown, the dash and a broken guard are reset. */
+	public static void resetCooldowns(ServerPlayer player) {
+		KitState s = state(player);
+		java.util.Arrays.fill(s.readyAt, 0);
+		s.dashReadyAt = 0;
+		s.guardBrokenUntil = 0;
+		s.guard = Balance.GUARD_MAX;
+		s.busyUntil = 0;
+		s.dirty = true;
+	}
+
+	/** Testing command: toggles staying awakened forever. Returns the new state. */
+	public static boolean toggleInfiniteAwakening(ServerPlayer player) {
+		KitState s = state(player);
+		s.infiniteAwakening = !s.infiniteAwakening;
+		s.awakenedTicks = s.infiniteAwakening ? Balance.AWAKENED_DURATION_TICKS : 0;
+		s.dirty = true;
+		return s.infiniteAwakening;
 	}
 
 	private static void blockUpkeep(ServerPlayer player, KitState s, int now) {
@@ -200,6 +268,13 @@ public final class KitManager {
 		KitState s = state(player);
 		ServerLevel level = Combat.levelOf(player);
 		int now = level.getServer().getTickCount();
+
+		// Reversal Red MAX + Teleport: pressed in time, Teleport sends a Red back along the beam instead of teleporting.
+		if (input == Input.SPECIAL && s.awakened() && now < s.redMaxWindowUntil && !s.redMaxReturnWanted) {
+			s.redMaxReturnWanted = true;
+			HonouredOne.requestRedReturn(player, level, s);
+			return;
+		}
 
 		Move move = input.move(s.awakened());
 		if (move == null) {

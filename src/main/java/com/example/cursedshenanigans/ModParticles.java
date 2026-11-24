@@ -17,6 +17,8 @@ public final class ModParticles {
 	public static final SimpleParticleType PURPLE_GLOW = FabricParticleTypes.simple();
 	public static final SimpleParticleType VOID_WISP = FabricParticleTypes.simple();
 	public static final SimpleParticleType BLACK_SPARK = FabricParticleTypes.simple();
+	/** Big white paint splotch for the domains (drawn extra large by a wrapper provider on the client). */
+	public static final SimpleParticleType WHITE_SPLOTCH = FabricParticleTypes.simple();
 
 	private ModParticles() {
 	}
@@ -27,6 +29,7 @@ public final class ModParticles {
 		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("purple_glow"), PURPLE_GLOW);
 		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("void_wisp"), VOID_WISP);
 		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("black_spark"), BLACK_SPARK);
+		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("white_splotch"), WHITE_SPLOTCH);
 	}
 
 	/** The custom particle for one of the kit's colours, or null for any other colour. */

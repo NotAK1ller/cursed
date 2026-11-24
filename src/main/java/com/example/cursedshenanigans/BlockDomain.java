@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -27,6 +29,14 @@ final class BlockDomain {
 	private final Map<BlockPos, BlockState> original = new LinkedHashMap<>();
 	private final Map<BlockPos, BlockState> placed = new HashMap<>();
 	private boolean restored = false;
+
+	/** The block the dome and its floor are made of: black concrete (looked up by name; coal block if that ever fails). */
+	private static final Block SHELL_BLOCK = findShellBlock();
+
+	private static Block findShellBlock() {
+		Block block = BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("black_concrete"));
+		return block == Blocks.AIR ? Blocks.COAL_BLOCK : block;
+	}
 
 	private BlockDomain(ServerLevel level) {
 		this.level = level;
@@ -55,6 +65,24 @@ final class BlockDomain {
 				}
 			}
 		}
+		// The floor inside the dome is black as well, so from the inside there is no visible edge: black ground, black
+		// walls, nothing to judge distance by. The ground's top block is replaced wherever it is within reach of the caster.
+		int floorReach = (int) Math.floor(radius - 1.0);
+		for (int dx = -floorReach; dx <= floorReach; dx++) {
+			for (int dz = -floorReach; dz <= floorReach; dz++) {
+				if (dx * dx + dz * dz > floorReach * floorReach) {
+					continue;
+				}
+				for (int k = -1; k >= -6; k--) { // from feet level down to the first solid block
+					BlockPos pos = origin.offset(dx, k, dz);
+					BlockState state = level.getBlockState(pos);
+					if (!state.getCollisionShape(level, pos).isEmpty()) {
+						shell.add(pos);
+						break;
+					}
+				}
+			}
+		}
 		shell.sort((a, b) -> Long.compare(a.getY(), b.getY()));
 
 		int batches = Math.max(1, buildTicks);
@@ -79,9 +107,7 @@ final class BlockDomain {
 		if (state.getDestroySpeed(level, pos) < 0 || Combat.blastResistant(state) || level.getBlockEntity(pos) != null) {
 			return;
 		}
-		// Mostly obsidian, with a scattering of sculk patches.
-		Block block = level.getRandom().nextInt(12) == 0 ? Blocks.SCULK : Blocks.OBSIDIAN;
-		BlockState shell = block.defaultBlockState();
+		BlockState shell = SHELL_BLOCK.defaultBlockState();
 		if (state == shell) {
 			return;
 		}

@@ -33,6 +33,7 @@ public class CursedShenanigans implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ModParticles.register();
+		ModCommands.register();
 		PayloadTypeRegistry.clientboundPlay().register(KitSyncPayload.TYPE, KitSyncPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(UseMovePayload.TYPE, UseMovePayload.CODEC);
 
@@ -51,10 +52,23 @@ public class CursedShenanigans implements ModInitializer {
 			if (source.getEntity() instanceof LivingEntity attacker && Combat.isDisarmed(attacker)) {
 				return false;
 			}
+			// Untouchable during Rapid Punches (void damage and /kill still work).
+			if (Combat.isProtected(entity) && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+				return false;
+			}
 			if (entity instanceof ServerPlayer player && !Combat.ignoreBlock && KitManager.tryBlock(player, source, amount)) {
 				return false;
 			}
 			return true;
+		});
+
+		// Ragdoll-ish deaths: whatever dies is thrown away from the killer and tumbles to the ground.
+		ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+			net.minecraft.world.entity.Entity from = source.getEntity();
+			net.minecraft.world.phys.Vec3 away = from != null
+					? Combat.horizontal(entity.position().subtract(from.position()))
+					: Combat.horizontal(entity.getDeltaMovement());
+			Combat.push(entity, away.scale(0.8).add(0, 0.5, 0));
 		});
 
 		// Domain walls cannot be mined out of.

@@ -71,6 +71,15 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		ParticleProviderRegistry.getInstance().register(ModParticles.PURPLE_GLOW, EndRodParticle.Provider::new);
 		ParticleProviderRegistry.getInstance().register(ModParticles.VOID_WISP, EndRodParticle.Provider::new);
 		ParticleProviderRegistry.getInstance().register(ModParticles.BLACK_SPARK, EndRodParticle.Provider::new);
+		// The splotch is the same particle as the others but drawn about twelve times bigger.
+		ParticleProviderRegistry.getInstance().register(ModParticles.WHITE_SPLOTCH, sprites -> {
+			EndRodParticle.Provider inner = new EndRodParticle.Provider(sprites);
+			return (options, level, x, y, z, xa, ya, za, random) -> {
+				var particle = inner.createParticle(options, level, x, y, z, xa, ya, za, random);
+				particle.scale(12.0f);
+				return particle;
+			};
+		});
 
 		for (Input input : Input.ALL) {
 			KEYS[input.id()] = KeyMappingHelper.registerKeyMapping(new KeyMapping(

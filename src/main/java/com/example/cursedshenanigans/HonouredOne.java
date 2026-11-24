@@ -39,6 +39,8 @@ public final class HonouredOne {
 		BLACK_FLASH,
 		/** Twofold Kick and Reversal Red: held in the air, a Red is charged and fired, launching them. */
 		RED_LAUNCH,
+		/** Reversal Red MAX + Teleport combo: the Black Flash is much bigger than the usual one. */
+		BIG_BLACK_FLASH,
 		/** Everything else: an instant finishing blow (no documented finisher, so this is a stand-in). */
 		FLASH
 	}
@@ -73,6 +75,7 @@ public final class HonouredOne {
 			case DEBRIS -> lapseBlueFinisher(p, level, target);
 			case BLACK_FLASH -> blackFlashFinisher(p, level, target);
 			case RED_LAUNCH -> redLaunchFinisher(p, level, target);
+			case BIG_BLACK_FLASH -> bigBlackFlashFinisher(p, level, target);
 			case FLASH -> {
 				Fx.puff(level, Fx.PURPLE, target.getX(), target.getY() + 1, target.getZ(), 25, 0.4, 0.6, 0.4, 0.2);
 				Fx.sound(level, target.position(), SoundEvents.PLAYER_ATTACK_CRIT, 1f, 0.6f);
@@ -167,7 +170,7 @@ public final class HonouredOne {
 			case LIMITLESS -> limitless(p, level, s);
 			case AWAKEN -> awaken(p, level, s);
 			case LAPSE_BLUE_MAX -> lapseBlueMax(p, level, s);
-			case REVERSAL_RED_MAX -> reversalRedMax(p, level);
+			case REVERSAL_RED_MAX -> reversalRedMax(p, level, s);
 			case HOLLOW_PURPLE -> hollowPurple(p, level, s);
 			case INFINITE_VOID -> infiniteVoid(p, level, s);
 			case ZERO_POINT_TWO -> zeroPointTwo(p, level, s);
@@ -332,6 +335,7 @@ public final class HonouredOne {
 		int punches = 8;
 		int finalTick = 5 + 3 * punches;
 		Combat.stun(target, finalTick + 14);
+		Combat.protect(p, finalTick + 12); // nobody can hit you while the combo plays out
 
 		boolean[] ended = {false}; // set once a finisher takes over, so the remaining hits stop
 		Scheduler.later(0, () -> strike(p, level, target, 2.0f * m, ended)); // opening kick
@@ -562,6 +566,7 @@ public final class HonouredOne {
 		boolean[] killed = {false};
 
 		Fx.sound(level, p.position(), SoundEvents.BEACON_ACTIVATE, 1f, 0.5f);
+		KitManager.hover(p, 46); // cast in the air: float and stay up while the vortex is active
 		Scheduler.repeat(0, 2, 20, i -> {
 			if (!Combat.alive(p)) {
 				return;
@@ -573,7 +578,7 @@ public final class HonouredOne {
 			}
 			for (LivingEntity victim : caught) {
 				Combat.disarm(victim, 6); // caught by Blue: they cannot hit back
-				float stepDamage = victim == primary[0] ? 2.2f : 1.1f;
+				float stepDamage = victim == primary[0] ? Balance.BLUE_MAX_PRIMARY_STEP : Balance.BLUE_MAX_OTHER_STEP;
 				if (!tryFinisher(p, level, victim, stepDamage, true, Kind.FLASH)) {
 					Combat.hit(p, victim, stepDamage, true);
 				}
@@ -594,6 +599,12 @@ public final class HonouredOne {
 				s.comboExpiry = now + (19 - i) * 2 + Balance.BLUE_BALL_LINGER_TICKS;
 				s.dirty = true;
 			}
+			if (i == 19 && primary[0] != null && primary[0].isAlive() && !primary[0].onGround()) {
+				// The vortex leaves the main victim in the air: Teleport (R) follows up with the airborne kick.
+				s.airborneTarget = primary[0];
+				s.airborneUntil = level.getServer().getTickCount() + Balance.AIRBORNE_WINDOW_TICKS;
+				Combat.actionBar(p, "Launched - press Teleport for the airborne kick");
+			}
 			Fx.blueOrb(level, center, 1.2, i * 2);
 			Fx.ring(level, center, radius * 0.8, i * 0.6, 0.9, Fx.BLUE, 1.4f, 20);
 			Fx.ring(level, center, radius * 0.5, -i * 0.8, -0.5, 0x9CC4FF, 1.2f, 14);
@@ -603,10 +614,18 @@ public final class HonouredOne {
 	}
 
 	/**
-	 * A piercing orb that travels up to 100 studs, dealing 30 damage up close falling to 7 at range.
-	 * If it hits nothing, it backfires for 15. The real move is charged; this fires immediately.
+	 * A piercing orb that travels up to 100 studs, dealing 30 damage up close falling to 7 at range. It only backfires
+	 * (15) if it flew its whole range through open air and touched nothing; hitting a wall or anyone is safe.
+	 * Pressing Teleport (R) after X, in time, sends a small Red back along the beam, see {@link #startRedReturn}.
+	 * Cast in the air, you float up and stay there while it charges and fires.
 	 */
-	private static boolean reversalRedMax(ServerPlayer p, ServerLevel level) {
+	private static boolean reversalRedMax(ServerPlayer p, ServerLevel level, KitState s) {
+		int now = level.getServer().getTickCount();
+		s.redMaxWindowUntil = now + Balance.RED_RETURN_WINDOW_TICKS;
+		s.redMaxReturnWanted = false;
+		s.redMaxEnd = null;
+		KitManager.hover(p, CAST_RED_MAX + 22);
+
 		// Cast time: a larger Red is charged in the hand before it fires.
 		Combat.castSlow(p, CAST_RED_MAX + 4);
 		Combat.anim(p, AnimPose.CHARGE, CAST_RED_MAX);
@@ -621,13 +640,13 @@ public final class HonouredOne {
 			if (Combat.alive(p)) {
 				Combat.anim(p, AnimPose.FIRE, 10);
 				Combat.swing(p);
-				fireRedMax(p, level);
+				fireRedMax(p, level, s);
 			}
 		});
 		return true;
 	}
 
-	private static void fireRedMax(ServerPlayer p, ServerLevel level) {
+	private static void fireRedMax(ServerPlayer p, ServerLevel level, KitState s) {
 		Vec3 dir = p.getLookAngle();
 		Vec3 start = p.getEyePosition().add(dir);
 		double maxDistance = Balance.studs(100);
@@ -681,11 +700,185 @@ public final class HonouredOne {
 					Fx.puff(level, Fx.RED, end.x, end.y, end.z, 40, 1.5, 1.5, 1.5, 0.3);
 					Fx.sound(level, end, SoundEvents.LIGHTNING_BOLT_THUNDER, 1f, 1.2f);
 				}
-				if (hit.isEmpty() && Combat.alive(p)) {
-					p.hurtServer(level, level.damageSources().generic(), 15f * Balance.HP_SCALE);
+				// Only a complete miss through open air backfires.
+				if (Balance.RED_MAX_BACKFIRE && !blocked && hit.isEmpty() && !s.redMaxReturnWanted && Combat.alive(p)) {
+					p.hurtServer(level, level.damageSources().generic(), Balance.RED_MAX_BACKFIRE_DAMAGE * Balance.HP_SCALE);
 					Combat.actionBar(p, "Reversal Red backfired");
 				}
+				// Where the beam ended: the return orb (Teleport pressed in time) starts here.
+				s.redMaxEnd = blocked ? end.subtract(dir.scale(0.6)) : end;
+				if (s.redMaxReturnWanted) {
+					startRedReturn(p, level, s);
+				}
 			}
+		});
+	}
+
+	/** Teleport pressed during the Red MAX window. If the beam has already ended, the return orb starts right now. */
+	static void requestRedReturn(ServerPlayer p, ServerLevel level, KitState s) {
+		Combat.actionBar(p, "Red return");
+		if (s.redMaxEnd != null) {
+			startRedReturn(p, level, s);
+		}
+	}
+
+	/**
+	 * Reversal Red MAX + Teleport. A small Red flies back from the end of the beam toward you. It homes in on you by
+	 * itself, but where you look pulls it sideways, so you can steer it onto enemies. The first enemy it touches is
+	 * flung to hover right in front of you, and you finish them with a Black Flash for bonus damage. If that would
+	 * kill, it is a much bigger Black Flash instead (see {@link #bigBlackFlashFinisher}).
+	 */
+	private static void startRedReturn(ServerPlayer p, ServerLevel level, KitState s) {
+		Vec3 begin = s.redMaxEnd;
+		s.redMaxEnd = null;
+		if (begin == null || !Combat.alive(p)) {
+			return;
+		}
+		KitManager.hover(p, Balance.RED_RETURN_LIFETIME_TICKS); // stay put in the air while you steer it
+		Fx.sound(level, begin, SoundEvents.BEACON_POWER_SELECT, 1f, 1.9f);
+
+		Vec3[] pos = {begin};
+		boolean[] done = {false};
+		Scheduler.repeat(0, 1, Balance.RED_RETURN_LIFETIME_TICKS, i -> {
+			if (done[0]) {
+				return;
+			}
+			if (!Combat.alive(p) || Combat.levelOf(p) != level) {
+				done[0] = true;
+				return;
+			}
+			Vec3 home = p.getEyePosition().add(0, -0.3, 0);
+			Vec3 toPlayer = home.subtract(pos[0]);
+			double distance = toPlayer.length();
+			if (distance < 1.5) {
+				done[0] = true;
+				Fx.puff(level, Fx.RED, home.x, home.y, home.z, 20, 0.3, 0.3, 0.3, 0.1);
+				KitManager.endHover(p);
+				return;
+			}
+			Vec3 forward = toPlayer.scale(1.0 / distance);
+			// Steering: the orb is drawn sideways toward the line you are looking along.
+			Vec3 aimed = p.getEyePosition().add(p.getLookAngle().scale(Math.max(2.0, distance)));
+			Vec3 steer = aimed.subtract(pos[0]);
+			steer = new Vec3(steer.x, 0, steer.z);
+			if (steer.length() > Balance.RED_RETURN_STEER) {
+				steer = steer.normalize().scale(Balance.RED_RETURN_STEER);
+			}
+			Vec3 previous = pos[0];
+			Vec3 next = previous.add(forward.scale(Math.min(Balance.RED_RETURN_SPEED, distance))).add(steer);
+			pos[0] = next;
+
+			Fx.redOrb(level, next, 0.3, i);
+			Fx.puff(level, Fx.RED, next.x, next.y, next.z, 3, 0.1, 0.1, 0.1, 0.02);
+
+			AABB search = new AABB(previous, next).inflate(2.0);
+			for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, search,
+					e -> e != p && e.isAlive() && !e.isSpectator() && !isFinishing(e))) {
+				AABB box = victim.getBoundingBox().inflate(0.6);
+				if (box.contains(next) || box.clip(previous, next).isPresent()) {
+					done[0] = true;
+					redReturnHit(p, level, victim);
+					return;
+				}
+			}
+		});
+	}
+
+	/** The return orb touched {@code victim}: fling them in front of you, then Black Flash. */
+	private static void redReturnHit(ServerPlayer p, ServerLevel level, LivingEntity victim) {
+		Scheduler.later(40, () -> KitManager.endHover(p)); // keep floating through the combo, then fall
+		KitManager.breakGuard(victim);
+		Combat.disarm(victim, 50);
+		Vec3 c = Combat.center(victim);
+		Fx.puff(level, Fx.RED, c.x, c.y, c.z, 30, 0.4, 0.5, 0.4, 0.3);
+		Fx.sound(level, victim.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1f, 0.6f);
+
+		float damage = Balance.RED_RETURN_BLACKFLASH_DAMAGE;
+		if (tryFinisher(p, level, victim, damage, true, Kind.BIG_BLACK_FLASH)) {
+			return;
+		}
+		flingInFront(p, level, victim, 8, () -> {
+			if (!Combat.alive(p) || !victim.isAlive()) {
+				return;
+			}
+			Combat.anim(p, AnimPose.PUNCH, 4);
+			Combat.swing(p);
+			Combat.hit(p, victim, damage, true);
+			Vec3 at = Combat.center(victim);
+			Vec3 away = Combat.horizontal(victim.position().subtract(p.position()));
+			Combat.push(victim, away.scale(2.2).add(0, 0.5, 0));
+			Fx.puff(level, Fx.BLACK, at.x, at.y, at.z, 60, 0.6, 0.7, 0.6, 0.25);
+			Fx.puff(level, Fx.RED, at.x, at.y, at.z, 40, 0.7, 0.8, 0.7, 0.3);
+			Fx.ring(level, at, 1.2, 0.0, 0.0, Fx.BLACK, 2.0f, 24);
+			Fx.sound(level, at, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.8f, 1.8f);
+		});
+	}
+
+	/**
+	 * Throws {@code victim} to hover just in front of {@code p} and holds them there for {@code holdTicks}, then
+	 * runs {@code then}. The throw takes three ticks.
+	 */
+	private static void flingInFront(ServerPlayer p, ServerLevel level, LivingEntity victim, int holdTicks, Runnable then) {
+		Vec3 look = Combat.horizontal(p.getLookAngle());
+		Vec3 spot = p.position().add(look.scale(2.0)).add(0, 0.6, 0);
+		if (Combat.solidAt(level, spot.add(0, 0.5, 0)) || Combat.solidAt(level, spot.add(0, 1.5, 0))) {
+			spot = p.position().add(look.scale(1.2)).add(0, 0.2, 0);
+		}
+		final Vec3 dest = spot;
+		Combat.stun(victim, holdTicks + 8);
+		Scheduler.repeat(0, 1, 3, i -> {
+			if (victim.isAlive()) {
+				Combat.push(victim, dest.subtract(victim.position()).scale(0.5));
+				Fx.puff(level, Fx.RED, victim.getX(), victim.getY() + 1, victim.getZ(), 6, 0.2, 0.4, 0.2, 0.05);
+			}
+		});
+		Scheduler.later(3, () -> {
+			if (!victim.isAlive()) {
+				return;
+			}
+			Combat.moveTo(victim, dest);
+			hold(victim, holdTicks);
+		});
+		Scheduler.later(3 + holdTicks, then);
+	}
+
+	/**
+	 * The finisher for the Red MAX + Teleport combo: the target is thrown in front of you and held, a huge Black Flash
+	 * charges (far more than the Rapid Punches one), and it detonates with a wide shockwave that launches them away.
+	 */
+	private static void bigBlackFlashFinisher(ServerPlayer p, ServerLevel level, LivingEntity target) {
+		flingInFront(p, level, target, 16, () -> {
+			Vec3 c = Combat.center(target);
+			Vec3 away = Combat.horizontal(target.position().subtract(p.position()));
+			if (away.lengthSqr() < 1.0e-6) {
+				away = Combat.horizontal(p.getLookAngle());
+			}
+			endFinisher(p, target);
+			for (LivingEntity other : Combat.inRadius(level, c, 6.0, p)) {
+				if (other != target) {
+					Combat.push(other, Combat.horizontal(other.position().subtract(c)).scale(1.6).add(0, 0.7, 0));
+				}
+			}
+			Combat.push(target, away.scale(4.5).add(0, 1.0, 0));
+			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 220, 2.0, 2.0, 2.0, 0.5);
+			Fx.puff(level, Fx.RED, c.x, c.y, c.z, 160, 2.2, 2.2, 2.2, 0.6);
+			for (int k = 1; k <= 4; k++) {
+				Fx.ring(level, c, k * 1.5, k * 0.4, 0.0, Fx.BLACK, 2.5f, 36);
+				Fx.ring(level, c, k * 1.5 + 0.7, -k * 0.4, 1.2, Fx.RED, 2.5f, 36);
+			}
+			Fx.sound(level, c, SoundEvents.LIGHTNING_BOLT_THUNDER, 2.0f, 1.2f);
+			Fx.sound(level, c, SoundEvents.WARDEN_SONIC_BOOM, 1.5f, 0.8f);
+		});
+		// While they are held, the Black Flash gathers around them.
+		Scheduler.repeat(3, 2, 8, i -> {
+			if (!target.isAlive()) {
+				return;
+			}
+			Vec3 c = Combat.center(target);
+			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 30 + i * 6, 0.5 + i * 0.12, 0.7, 0.5 + i * 0.12, 0.03);
+			Fx.puff(level, Fx.RED, c.x, c.y, c.z, 16 + i * 4, 0.6 + i * 0.12, 0.8, 0.6 + i * 0.12, 0.05);
+			Fx.ring(level, c, 3.0 - i * 0.3, i * 0.7, 0.0, Fx.RED, 1.6f, 24);
+			Fx.sound(level, c, SoundEvents.BEACON_POWER_SELECT, 1f, 0.5f + i * 0.12f);
 		});
 	}
 
@@ -696,6 +889,7 @@ public final class HonouredOne {
 	private static boolean hollowPurple(ServerPlayer p, ServerLevel level, KitState s) {
 		int chargeTicks = 60;
 		p.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, chargeTicks, 3, false, false));
+		KitManager.hover(p, chargeTicks + 14); // in the air: float up and hold position while it charges and fires
 		Combat.anim(p, AnimPose.CHARGE, chargeTicks);
 		Combat.swing(p);
 		Fx.sound(level, p.position(), SoundEvents.BEACON_ACTIVATE, 1f, 0.5f);
