@@ -220,3 +220,10 @@ If the compiler flags something, paste the error and it is usually a one-line re
 - **Domains:** black concrete dome and floor, red and blue streaks, huge white paint splotches (`white_splotch` particle). From inside there is no visible wall.
 - **Commands (for testing):** `/resetcooldowns` and `/infiniteawakening` (toggle). Anyone can use them; remove `ModCommands.register()` to disable.
 - **Deaths:** whatever dies is thrown away from the killer. A true ragdoll is not possible from a server-side mod.
+
+## Visual pass
+
+- Splotches: six different white paint shapes (`white_splotch`, `white_splotch_1` to `_5`), each drawn at a random size.
+- `blue_glow` is light blue and cycles through three shades (`blue_glow`, `_2`, `_3`) over each particle's life.
+- Hollow Purple charge: two tidy orbs glide together, join with a droplet-style neck, then the purple forms. Purple, its flight and the Max Purple blast use no blue or red.
+- Small attacks (Lapse Blue, Reversal Red, Teleport) use far fewer particles. Melee (Rapid Punches, Twofold Kick, kicks) has no particles. Black Flash finishers use `black_spark` only.

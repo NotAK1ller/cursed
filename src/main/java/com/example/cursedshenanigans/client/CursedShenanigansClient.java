@@ -71,15 +71,17 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		ParticleProviderRegistry.getInstance().register(ModParticles.PURPLE_GLOW, EndRodParticle.Provider::new);
 		ParticleProviderRegistry.getInstance().register(ModParticles.VOID_WISP, EndRodParticle.Provider::new);
 		ParticleProviderRegistry.getInstance().register(ModParticles.BLACK_SPARK, EndRodParticle.Provider::new);
-		// The splotch is the same particle as the others but drawn about twelve times bigger.
-		ParticleProviderRegistry.getInstance().register(ModParticles.WHITE_SPLOTCH, sprites -> {
-			EndRodParticle.Provider inner = new EndRodParticle.Provider(sprites);
-			return (options, level, x, y, z, xa, ya, za, random) -> {
-				var particle = inner.createParticle(options, level, x, y, z, xa, ya, za, random);
-				particle.scale(12.0f);
-				return particle;
-			};
-		});
+		// The splotches are the same kind of particle as the others but drawn 8 to 16 times bigger, in random sizes.
+		for (var splotch : ModParticles.SPLOTCHES) {
+			ParticleProviderRegistry.getInstance().register(splotch, sprites -> {
+				EndRodParticle.Provider inner = new EndRodParticle.Provider(sprites);
+				return (options, level, x, y, z, xa, ya, za, random) -> {
+					var particle = inner.createParticle(options, level, x, y, z, xa, ya, za, random);
+					particle.scale(8.0f + random.nextFloat() * 8.0f); // every splotch a different size
+					return particle;
+				};
+			});
+		}
 
 		for (Input input : Input.ALL) {
 			KEYS[input.id()] = KeyMappingHelper.registerKeyMapping(new KeyMapping(

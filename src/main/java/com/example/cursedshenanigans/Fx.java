@@ -68,37 +68,83 @@ public final class Fx {
 
 	/** Lapse Blue: a dense core with two counter-rotating orbit rings and blue flame sparks. */
 	public static void blueOrb(ServerLevel level, Vec3 c, double size, int t) {
-		dust(level, c, BLUE, 2.4f, 5, size * 0.25);
-		ring(level, c, size, t * 0.4, 0.0, BLUE, 1.0f, 10);
-		ring(level, c, size * 1.3, -t * 0.55, 1.1, 0x9CC4FF, 0.9f, 10);
-		if (t % 3 == 0) {
-			level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x, c.y, c.z, 2, size * 0.3, size * 0.3, size * 0.3, 0.02);
+		dust(level, c, BLUE, 2.4f, 3, size * 0.25);
+		ring(level, c, size, t * 0.4, 0.0, BLUE, 1.0f, 8);
+		ring(level, c, size * 1.3, -t * 0.55, 1.1, 0x9CC4FF, 0.9f, 6);
+		if (t % 6 == 0) {
+			level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x, c.y, c.z, 1, size * 0.3, size * 0.3, size * 0.3, 0.02);
+		}
+	}
+
+	/** A much lighter Blue for the small, non-MAX moves: a core and one thin ring every other tick. */
+	public static void blueLite(ServerLevel level, Vec3 c, double size, int t) {
+		dust(level, c, BLUE, 2.0f, 2, size * 0.2);
+		if (t % 2 == 0) {
+			ring(level, c, size, t * 0.4, 0.0, BLUE, 0.9f, 6);
+		}
+	}
+
+	/** A much lighter Red for the small, non-MAX moves. */
+	public static void redLite(ServerLevel level, Vec3 c, double size, int t) {
+		dust(level, c, RED, 2.0f, 2, size * 0.2);
+		if (t % 2 == 0) {
+			ring(level, c, size, t * 0.7, 0.0, RED, 0.9f, 6);
 		}
 	}
 
 	/** Reversal Red: a hot core with a double helix spiralling around it and embers thrown off. */
 	public static void redOrb(ServerLevel level, Vec3 c, double size, int t) {
-		dust(level, c, RED, 2.6f, 5, size * 0.25);
+		dust(level, c, RED, 2.6f, 3, size * 0.25);
 		for (int k = 0; k < 2; k++) {
 			double a = t * 0.7 + k * Math.PI;
 			double lift = Math.sin(t * 0.35 + k * Math.PI) * size;
 			level.sendParticles(opts(0xFF7A3A, 1.1f), c.x + Math.cos(a) * size, c.y + lift, c.z + Math.sin(a) * size, 1, 0, 0, 0, 0.0);
 			level.sendParticles(opts(RED, 1.1f), c.x + Math.cos(a + 0.5) * size * 1.3, c.y - lift, c.z + Math.sin(a + 0.5) * size * 1.3, 1, 0, 0, 0, 0.0);
 		}
-		if (t % 2 == 0) {
+		if (t % 4 == 0) {
 			level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, 1, size * 0.4, size * 0.4, size * 0.4, 0.02);
 		}
 	}
 
-	/** Hollow Purple: a blue and a red lobe orbiting each other around a violet core, with a portal haze. */
+	/** Hollow Purple, once formed: purple only (no blue or red left), a bright core, a ring and a violet haze. */
 	public static void purpleOrb(ServerLevel level, Vec3 c, double size, int t) {
 		double a = t * 0.5;
-		Vec3 offset = new Vec3(Math.cos(a) * size * 0.6, Math.sin(a * 0.7) * size * 0.3, Math.sin(a) * size * 0.6);
-		dust(level, c.add(offset), BLUE, 2.4f, 4, size * 0.3);
-		dust(level, c.subtract(offset), RED, 2.4f, 4, size * 0.3);
-		dust(level, c, PURPLE, 3.2f, 6, size * 0.35);
+		dust(level, c, PURPLE, 3.2f, 8, size * 0.35);
 		ring(level, c, size * 1.1, -a, 0.6, PURPLE, 1.2f, 12);
+		ring(level, c, size * 0.7, a, -0.6, PURPLE, 1.0f, 8);
 		level.sendParticles(ParticleTypes.REVERSE_PORTAL, c.x, c.y, c.z, 4, size * 0.5, size * 0.5, size * 0.5, 0.05);
+	}
+
+	/**
+	 * A tidy ball for the Hollow Purple charge: a small solid core plus a few points on a slowly turning shell, all in
+	 * one colour. Much sparser and cleaner than {@link #blueOrb} and {@link #redOrb}.
+	 */
+	public static void neatOrb(ServerLevel level, Vec3 c, int color, double radius, int t) {
+		level.sendParticles(opts(color, 2.0f), c.x, c.y, c.z, 2, radius * 0.15, radius * 0.15, radius * 0.15, 0.0);
+		int points = 6;
+		for (int k = 0; k < points; k++) {
+			double y = 1.0 - 2.0 * (k + 0.5) / points; // fibonacci sphere
+			double r = Math.sqrt(1.0 - y * y);
+			double phi = k * 2.399963 + t * 0.25;
+			level.sendParticles(opts(color, 1.0f), c.x + Math.cos(phi) * r * radius, c.y + y * radius, c.z + Math.sin(phi) * r * radius,
+					1, 0, 0, 0, 0.0);
+		}
+	}
+
+	/**
+	 * Two orbs touching and pulling into each other like water droplets: a neck of particles joins them, thinning
+	 * towards the middle. {@code tightness} runs 0 (just touching) to 1 (fully merged).
+	 */
+	public static void droplet(ServerLevel level, Vec3 left, Vec3 right, double tightness, int t) {
+		int samples = 7;
+		for (int k = 1; k < samples; k++) {
+			double u = k / (double) samples;
+			Vec3 p = left.add(right.subtract(left).scale(u));
+			double neck = Math.sin(Math.PI * u); // widest at the middle of the bridge
+			double spread = 0.12 * neck * (1.0 - tightness * 0.6);
+			int color = u < 0.4 ? BLUE : (u > 0.6 ? RED : PURPLE);
+			level.sendParticles(opts(color, 1.0f), p.x, p.y, p.z, 1, spread, spread, spread, 0.0);
+		}
 	}
 
 	/**
@@ -191,7 +237,8 @@ public final class Fx {
 			double a = level.getRandom().nextDouble() * Math.PI * 2;
 			double r = radius * Math.sqrt(level.getRandom().nextDouble());
 			double y = c.y + 1.5 + level.getRandom().nextDouble() * radius * 0.6;
-			level.sendParticles(ModParticles.WHITE_SPLOTCH, c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r, 1, 0, 0, 0, 0.0);
+			var type = ModParticles.SPLOTCHES[level.getRandom().nextInt(ModParticles.SPLOTCHES.length)];
+			level.sendParticles(type, c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r, 1, 0, 0, 0, 0.0);
 		}
 	}
 

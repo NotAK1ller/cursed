@@ -110,7 +110,7 @@ public final class HonouredOne {
 		Scheduler.repeat(0, 2, 3, i -> {
 			Vec3 c = Combat.center(target);
 			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 12, 0.4, 0.5, 0.4, 0.02);
-			Fx.puff(level, Fx.RED, c.x, c.y, c.z, 8, 0.5, 0.6, 0.5, 0.05);
+			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 8, 0.5, 0.6, 0.5, 0.05);
 		});
 		Scheduler.later(6, () -> {
 			Vec3 c = Combat.center(target);
@@ -118,7 +118,7 @@ public final class HonouredOne {
 			endFinisher(p, target);
 			Combat.push(target, away.scale(3.0).add(0, 0.6, 0));
 			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 60, 0.7, 0.8, 0.7, 0.25);
-			Fx.puff(level, Fx.RED, c.x, c.y, c.z, 40, 0.8, 0.9, 0.8, 0.3);
+			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 40, 0.8, 0.9, 0.8, 0.3);
 			Fx.sound(level, c, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.8f, 1.8f);
 		});
 	}
@@ -136,7 +136,7 @@ public final class HonouredOne {
 			Vec3 dir = Combat.horizontal(target.position().subtract(p.position()));
 			endFinisher(p, target);
 			Combat.push(target, dir.scale(2.5).add(0, 0.4, 0));
-			Fx.dust(level, c, Fx.RED, 3.5f, 50, 0.8);
+			Fx.dust(level, c, Fx.RED, 3.0f, 30, 0.7);
 			Fx.puff(level, Fx.RED, c.x, c.y, c.z, 2, 0.3, 0.3, 0.3, 0.0);
 			Fx.sound(level, c, SoundEvents.WARDEN_SONIC_BOOM, 0.8f, 1.4f);
 		});
@@ -198,7 +198,7 @@ public final class HonouredOne {
 		Fx.sound(level, p.position(), SoundEvents.BEACON_POWER_SELECT, 0.7f, 1.6f);
 		Scheduler.repeat(0, 1, CAST_BLUE, i -> {
 			if (Combat.alive(p)) {
-				Fx.blueOrb(level, Combat.handPos(p), 0.15 + i * 0.05, i);
+				Fx.blueLite(level, Combat.handPos(p), 0.15 + i * 0.03, i);
 			}
 		});
 		Scheduler.later(CAST_BLUE, () -> releaseBlue(p, level, s, target));
@@ -217,7 +217,7 @@ public final class HonouredOne {
 		if (KitManager.isBlocking(target) && Combat.inFront(target, p.position())) {
 			Combat.actionBar(p, "Blocked");
 			Fx.sound(level, target.position(), SoundEvents.SHIELD_BLOCK.value(), 1f, 0.8f);
-			Fx.blueOrb(level, Combat.center(target), 0.8, 0);
+			Fx.blueLite(level, Combat.center(target), 0.8, 0);
 			return;
 		}
 		if (tryFinisher(p, level, target, 5f, false, Kind.DEBRIS)) {
@@ -237,7 +237,7 @@ public final class HonouredOne {
 			if (toGoal.lengthSqr() > 1.0) {
 				Combat.push(target, toGoal.normalize().scale(1.1));
 			}
-			Fx.blueOrb(level, Combat.center(target), 0.7, i);
+			Fx.blueLite(level, Combat.center(target), 0.7, i);
 		});
 
 		Scheduler.later(9, () -> {
@@ -258,7 +258,6 @@ public final class HonouredOne {
 			s.airborneTarget = target;
 			s.airborneUntil = level.getServer().getTickCount() + Balance.AIRBORNE_WINDOW_TICKS;
 			Combat.actionBar(p, "Launched - press Teleport for the airborne kick");
-			Fx.puff(level, Fx.BLUE, target.getX(), target.getY() + 1, target.getZ(), 15, 0.3, 0.4, 0.3, 0.3);
 			Fx.sound(level, target.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1f, 0.9f);
 		});
 	}
@@ -272,7 +271,7 @@ public final class HonouredOne {
 		Fx.sound(level, p.position(), SoundEvents.BEACON_ACTIVATE, 0.8f, 1.8f);
 		Scheduler.repeat(0, 1, CAST_RED, i -> {
 			if (Combat.alive(p)) {
-				Fx.redOrb(level, Combat.handPos(p), 0.12 + i * 0.04, i);
+				Fx.redLite(level, Combat.handPos(p), 0.12 + i * 0.03, i);
 			}
 		});
 		Scheduler.later(CAST_RED, () -> {
@@ -301,7 +300,7 @@ public final class HonouredOne {
 				redExplosion(p, level, pos);
 				return;
 			}
-			Fx.redOrb(level, pos, 0.45, i);
+			Fx.redLite(level, pos, 0.45, i);
 		});
 	}
 
@@ -319,8 +318,7 @@ public final class HonouredOne {
 		if (Balance.RED_BREAKS_BLOCKS) {
 			atomizeBlocks(level, center, Balance.RED_CRATER_RADIUS, Balance.RED_DROP_CHANCE);
 		}
-		Fx.dust(level, center, Fx.RED, 3.0f, 60, radius * 0.5);
-		Fx.puff(level, Fx.RED, center.x, center.y, center.z, 3, 0.8, 0.8, 0.8, 0.0);
+		Fx.dust(level, center, Fx.RED, 3.0f, 24, radius * 0.4);
 		Fx.sound(level, center, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.6f, 1.5f);
 	}
 
@@ -355,8 +353,6 @@ public final class HonouredOne {
 			}
 			Vec3 away = Combat.horizontal(target.position().subtract(p.position()));
 			Combat.push(target, away.scale(1.6).add(0, 0.5, 0));
-			Fx.puff(level, Fx.RED, target.getX(), target.getY() + 1, target.getZ(), 30, 0.4, 0.5, 0.4, 0.5);
-			Fx.puff(level, Fx.BLACK, target.getX(), target.getY() + 1, target.getZ(), 20, 0.4, 0.5, 0.4, 0.4);
 		});
 		return true;
 	}
@@ -375,12 +371,10 @@ public final class HonouredOne {
 		if (Combat.solidAt(level, dest.add(0, 0.5, 0)) || Combat.solidAt(level, dest.add(0, 1.5, 0))) {
 			return;
 		}
-		Fx.puff(level, Fx.RED, p.getX(), p.getY() + 1, p.getZ(), 6, 0.2, 0.4, 0.2, 0.05);
 		float yaw = (float) (Math.toDegrees(Math.atan2(target.getZ() - dest.z, target.getX() - dest.x)) - 90.0);
 		Vec3 aim = Combat.center(target).subtract(dest.add(0, 1.62, 0));
 		float pitch = (float) -Math.toDegrees(Math.atan2(aim.y, Math.sqrt(aim.x * aim.x + aim.z * aim.z)));
 		p.connection.teleport(dest.x, dest.y, dest.z, yaw, pitch);
-		Fx.puff(level, Fx.BLACK, dest.x, dest.y + 1, dest.z, 6, 0.2, 0.4, 0.2, 0.05);
 	}
 
 	private static boolean strike(ServerPlayer p, ServerLevel level, LivingEntity target, float damage, boolean[] ended) {
@@ -394,8 +388,6 @@ public final class HonouredOne {
 		Combat.anim(p, AnimPose.PUNCH, 4);
 		Combat.swing(p); // first-person arm swing for every punch
 		Combat.hit(p, target, damage, true);
-		Fx.puff(level, Fx.RED, target.getX(), target.getY() + 1, target.getZ(), 8, 0.3, 0.4, 0.3, 0.2);
-		Fx.puff(level, Fx.BLACK, target.getX(), target.getY() + 1, target.getZ(), 5, 0.3, 0.4, 0.3, 0.15);
 		Fx.sound(level, target.position(), SoundEvents.PLAYER_ATTACK_STRONG, 0.8f, 1.1f);
 		return true;
 	}
@@ -429,7 +421,6 @@ public final class HonouredOne {
 			Combat.hit(p, target, 4f * Balance.MELEE_MULT, false);
 			Vec3 forward = Combat.horizontal(p.getLookAngle());
 			Combat.push(target, forward.scale(1.3).add(0, -0.5, 0));
-			Fx.puff(level, Fx.RED, target.getX(), target.getY() + 1, target.getZ(), 20, 0.3, 0.4, 0.3, 0.4);
 			Fx.sound(level, target.position(), SoundEvents.PLAYER_ATTACK_CRIT, 1f, 0.8f);
 		});
 		return true;
@@ -464,10 +455,10 @@ public final class HonouredOne {
 			return false;
 		}
 
-		Fx.dust(level, p.position().add(0, 1, 0), Fx.BLUE, 2.0f, 25, 0.5);
+		Fx.dust(level, p.position().add(0, 1, 0), Fx.BLUE, 2.0f, 8, 0.4);
 		float yaw = (float) (Math.toDegrees(Math.atan2(target.getZ() - dest.z, target.getX() - dest.x)) - 90.0);
 		p.connection.teleport(dest.x, dest.y, dest.z, yaw, 0f);
-		Fx.dust(level, dest.add(0, 1, 0), Fx.BLUE, 2.0f, 25, 0.5);
+		Fx.dust(level, dest.add(0, 1, 0), Fx.BLUE, 2.0f, 8, 0.4);
 		Fx.sound(level, dest, SoundEvents.ENDERMAN_TELEPORT, 1f, 1.4f);
 		return true;
 	}
@@ -488,10 +479,10 @@ public final class HonouredOne {
 		}
 		s.airborneTarget = null;
 
-		Fx.dust(level, p.position().add(0, 1, 0), Fx.BLUE, 2.0f, 25, 0.5);
+		Fx.dust(level, p.position().add(0, 1, 0), Fx.BLUE, 2.0f, 8, 0.4);
 		float yaw = (float) (Math.toDegrees(Math.atan2(target.getZ() - dest.z, target.getX() - dest.x)) - 90.0);
 		p.connection.teleport(dest.x, dest.y, dest.z, yaw, 0f);
-		Fx.dust(level, dest.add(0, 1, 0), Fx.BLUE, 2.0f, 25, 0.5);
+		Fx.dust(level, dest.add(0, 1, 0), Fx.BLUE, 2.0f, 8, 0.4);
 		Fx.sound(level, dest, SoundEvents.ENDERMAN_TELEPORT, 1f, 1.4f);
 		Combat.stun(target, 30);
 
@@ -504,7 +495,6 @@ public final class HonouredOne {
 			}
 			Combat.hit(p, target, Balance.AIRBORNE_KICK_DAMAGE, false);
 			Combat.push(target, new Vec3(0, -2.2, 0));
-			Fx.puff(level, Fx.BLUE, target.getX(), target.getY() + 1, target.getZ(), 20, 0.3, 0.4, 0.3, 0.4);
 			Fx.sound(level, target.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1f, 0.7f);
 
 			// Wait for the impact (up to a second).
@@ -547,8 +537,8 @@ public final class HonouredOne {
 		s.awakenedTicks = Balance.AWAKENED_DURATION_TICKS;
 		p.heal(Balance.AWAKENING_HEAL);
 
-		Fx.dust(level, p.position().add(0, 1, 0), Fx.BLUE, 2.5f, 80, 1.0);
-		Fx.puff(level, Fx.BLUE, p.getX(), p.getY() + 1, p.getZ(), 40, 0.6, 0.9, 0.6, 0.1);
+		Fx.dust(level, p.position().add(0, 1, 0), Fx.BLUE, 2.5f, 40, 0.8);
+		Fx.puff(level, Fx.BLUE, p.getX(), p.getY() + 1, p.getZ(), 20, 0.5, 0.8, 0.5, 0.1);
 		Fx.sound(level, p.position(), SoundEvents.BEACON_POWER_SELECT, 1f, 1.2f);
 		Combat.actionBar(p, "SIX EYES");
 		return true;
@@ -768,8 +758,7 @@ public final class HonouredOne {
 			Vec3 next = previous.add(forward.scale(Math.min(Balance.RED_RETURN_SPEED, distance))).add(steer);
 			pos[0] = next;
 
-			Fx.redOrb(level, next, 0.3, i);
-			Fx.puff(level, Fx.RED, next.x, next.y, next.z, 3, 0.1, 0.1, 0.1, 0.02);
+			Fx.redLite(level, next, 0.3, i);
 
 			AABB search = new AABB(previous, next).inflate(2.0);
 			for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, search,
@@ -790,7 +779,7 @@ public final class HonouredOne {
 		KitManager.breakGuard(victim);
 		Combat.disarm(victim, 50);
 		Vec3 c = Combat.center(victim);
-		Fx.puff(level, Fx.RED, c.x, c.y, c.z, 30, 0.4, 0.5, 0.4, 0.3);
+		Fx.puff(level, Fx.RED, c.x, c.y, c.z, 10, 0.3, 0.4, 0.3, 0.2);
 		Fx.sound(level, victim.position(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, 1f, 0.6f);
 
 		float damage = Balance.RED_RETURN_BLACKFLASH_DAMAGE;
@@ -808,7 +797,7 @@ public final class HonouredOne {
 			Vec3 away = Combat.horizontal(victim.position().subtract(p.position()));
 			Combat.push(victim, away.scale(2.2).add(0, 0.5, 0));
 			Fx.puff(level, Fx.BLACK, at.x, at.y, at.z, 60, 0.6, 0.7, 0.6, 0.25);
-			Fx.puff(level, Fx.RED, at.x, at.y, at.z, 40, 0.7, 0.8, 0.7, 0.3);
+			Fx.puff(level, Fx.BLACK, at.x, at.y, at.z, 40, 0.7, 0.8, 0.7, 0.3);
 			Fx.ring(level, at, 1.2, 0.0, 0.0, Fx.BLACK, 2.0f, 24);
 			Fx.sound(level, at, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.8f, 1.8f);
 		});
@@ -829,7 +818,6 @@ public final class HonouredOne {
 		Scheduler.repeat(0, 1, 3, i -> {
 			if (victim.isAlive()) {
 				Combat.push(victim, dest.subtract(victim.position()).scale(0.5));
-				Fx.puff(level, Fx.RED, victim.getX(), victim.getY() + 1, victim.getZ(), 6, 0.2, 0.4, 0.2, 0.05);
 			}
 		});
 		Scheduler.later(3, () -> {
@@ -861,10 +849,10 @@ public final class HonouredOne {
 			}
 			Combat.push(target, away.scale(4.5).add(0, 1.0, 0));
 			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 220, 2.0, 2.0, 2.0, 0.5);
-			Fx.puff(level, Fx.RED, c.x, c.y, c.z, 160, 2.2, 2.2, 2.2, 0.6);
+			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 160, 2.2, 2.2, 2.2, 0.6);
 			for (int k = 1; k <= 4; k++) {
 				Fx.ring(level, c, k * 1.5, k * 0.4, 0.0, Fx.BLACK, 2.5f, 36);
-				Fx.ring(level, c, k * 1.5 + 0.7, -k * 0.4, 1.2, Fx.RED, 2.5f, 36);
+				Fx.ring(level, c, k * 1.5 + 0.7, -k * 0.4, 1.2, Fx.BLACK, 2.5f, 36);
 			}
 			Fx.sound(level, c, SoundEvents.LIGHTNING_BOLT_THUNDER, 2.0f, 1.2f);
 			Fx.sound(level, c, SoundEvents.WARDEN_SONIC_BOOM, 1.5f, 0.8f);
@@ -876,8 +864,8 @@ public final class HonouredOne {
 			}
 			Vec3 c = Combat.center(target);
 			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 30 + i * 6, 0.5 + i * 0.12, 0.7, 0.5 + i * 0.12, 0.03);
-			Fx.puff(level, Fx.RED, c.x, c.y, c.z, 16 + i * 4, 0.6 + i * 0.12, 0.8, 0.6 + i * 0.12, 0.05);
-			Fx.ring(level, c, 3.0 - i * 0.3, i * 0.7, 0.0, Fx.RED, 1.6f, 24);
+			Fx.puff(level, Fx.BLACK, c.x, c.y, c.z, 16 + i * 4, 0.6 + i * 0.12, 0.8, 0.6 + i * 0.12, 0.05);
+			Fx.ring(level, c, 3.0 - i * 0.3, i * 0.7, 0.0, Fx.BLACK, 1.6f, 24);
 			Fx.sound(level, c, SoundEvents.BEACON_POWER_SELECT, 1f, 0.5f + i * 0.12f);
 		});
 	}
@@ -894,9 +882,10 @@ public final class HonouredOne {
 		Combat.swing(p);
 		Fx.sound(level, p.position(), SoundEvents.BEACON_ACTIVATE, 1f, 0.5f);
 
-		// Blue (left) and Red (right) start small and apart, rush together over 2/3 of the charge, merge in a flash,
-		// then the Purple orb swells until it fires.
-		int mergeTick = chargeTicks * 2 / 3;
+		// Two tidy orbs, Blue on the left and Red on the right, glide together. When they touch they pull into each
+		// other like water droplets, then the Purple orb forms (purple only from then on), swells and fires.
+		int approachEnd = 35;
+		int dropletEnd = 45;
 		Scheduler.repeat(0, 1, chargeTicks, i -> {
 			if (!Combat.alive(p)) {
 				return;
@@ -904,22 +893,29 @@ public final class HonouredOne {
 			Vec3 center = Combat.aimPoint(p, 3.0);
 			Vec3 right = p.getLookAngle().cross(new Vec3(0, 1, 0));
 			right = right.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : right.normalize();
-			if (i < mergeTick) {
-				double progress = i / (double) mergeTick;
-				double gap = 3.0 * (1.0 - progress * progress);
-				Fx.blueOrb(level, center.subtract(right.scale(gap)), 0.22, i);
-				Fx.redOrb(level, center.add(right.scale(gap)), 0.22, i);
-				if (i % 2 == 0) { // streaks behind each orb
-					Fx.puff(level, Fx.BLUE, center.x - right.x * (gap + 0.4), center.y, center.z - right.z * (gap + 0.4), 2, 0.1, 0.1, 0.1, 0.01);
-					Fx.puff(level, Fx.RED, center.x + right.x * (gap + 0.4), center.y, center.z + right.z * (gap + 0.4), 2, 0.1, 0.1, 0.1, 0.01);
+			if (i < dropletEnd) {
+				double gap;
+				if (i < approachEnd) {
+					double progress = i / (double) approachEnd;
+					gap = 3.0 - 2.2 * progress * progress; // 3.0 down to 0.8, speeding up
+				} else {
+					double progress = (i - approachEnd) / (double) (dropletEnd - approachEnd);
+					gap = 0.8 * (1.0 - progress * progress); // the final pull
 				}
-			} else if (i == mergeTick) {
-				Fx.puff(level, Fx.PURPLE, center.x, center.y, center.z, 40, 0.3, 0.3, 0.3, 0.3);
-				Fx.puff(level, Fx.BLUE, center.x, center.y, center.z, 20, 0.2, 0.2, 0.2, 0.4);
-				Fx.puff(level, Fx.RED, center.x, center.y, center.z, 20, 0.2, 0.2, 0.2, 0.4);
+				double radius = 0.25 + (i >= approachEnd ? 0.12 * (i - approachEnd) / (dropletEnd - approachEnd) : 0.0);
+				Vec3 left = center.subtract(right.scale(gap));
+				Vec3 rightPos = center.add(right.scale(gap));
+				Fx.neatOrb(level, left, Fx.BLUE, radius, i);
+				Fx.neatOrb(level, rightPos, Fx.RED, radius, i);
+				if (i >= approachEnd - 4) {
+					double tight = Math.max(0.0, (i - approachEnd) / (double) (dropletEnd - approachEnd));
+					Fx.droplet(level, left, rightPos, tight, i);
+				}
+			} else if (i == dropletEnd) {
+				Fx.puff(level, Fx.PURPLE, center.x, center.y, center.z, 30, 0.25, 0.25, 0.25, 0.25);
 				Fx.sound(level, center, SoundEvents.WARDEN_SONIC_BOOM, 0.8f, 1.6f);
 			} else {
-				double grow = (i - mergeTick) / (double) (chargeTicks - mergeTick);
+				double grow = (i - dropletEnd) / (double) (chargeTicks - dropletEnd);
 				Fx.purpleOrb(level, center, 0.5 + 1.1 * grow, i);
 			}
 		});
@@ -1116,8 +1112,6 @@ public final class HonouredOne {
 		}
 
 		Fx.dust(level, center, Fx.PURPLE, 5.0f, 200, radius * 0.4);
-		Fx.dust(level, center, Fx.BLUE, 3.0f, 60, radius * 0.4);
-		Fx.dust(level, center, Fx.RED, 3.0f, 60, radius * 0.4);
 		Fx.puff(level, Fx.PURPLE, center.x, center.y, center.z, 12, radius * 0.25, radius * 0.25, radius * 0.25, 0.0);
 		Fx.sound(level, center, SoundEvents.WARDEN_SONIC_BOOM, 2.0f, 0.5f);
 		Fx.sound(level, center, SoundEvents.LIGHTNING_BOLT_THUNDER, 2.0f, 0.6f);
