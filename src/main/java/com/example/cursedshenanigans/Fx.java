@@ -36,6 +36,17 @@ public final class Fx {
 		return custom != null ? custom : new DustParticleOptions(color, size);
 	}
 
+	/** Like {@link #opts} but Blue and Red are the four-tick versions, so they are gone the moment the charge ends. */
+	private static ParticleOptions chargeOpts(int color, float size) {
+		if (color == BLUE) {
+			return ModParticles.BLUE_SHORT;
+		}
+		if (color == RED) {
+			return ModParticles.RED_SHORT;
+		}
+		return opts(color, size);
+	}
+
 	/** Coloured dust cloud. {@code spread} is the radius of the cloud in blocks. */
 	public static void dust(ServerLevel level, Vec3 pos, int color, float size, int count, double spread) {
 		level.sendParticles(opts(color, size), pos.x, pos.y, pos.z, count, spread, spread, spread, 0.0);
@@ -120,13 +131,13 @@ public final class Fx {
 	 * one colour. Much sparser and cleaner than {@link #blueOrb} and {@link #redOrb}.
 	 */
 	public static void neatOrb(ServerLevel level, Vec3 c, int color, double radius, int t) {
-		level.sendParticles(opts(color, 2.0f), c.x, c.y, c.z, 2, radius * 0.15, radius * 0.15, radius * 0.15, 0.0);
+		level.sendParticles(chargeOpts(color, 2.0f), c.x, c.y, c.z, 2, radius * 0.15, radius * 0.15, radius * 0.15, 0.0);
 		int points = 6;
 		for (int k = 0; k < points; k++) {
 			double y = 1.0 - 2.0 * (k + 0.5) / points; // fibonacci sphere
 			double r = Math.sqrt(1.0 - y * y);
 			double phi = k * 2.399963 + t * 0.25;
-			level.sendParticles(opts(color, 1.0f), c.x + Math.cos(phi) * r * radius, c.y + y * radius, c.z + Math.sin(phi) * r * radius,
+			level.sendParticles(chargeOpts(color, 1.0f), c.x + Math.cos(phi) * r * radius, c.y + y * radius, c.z + Math.sin(phi) * r * radius,
 					1, 0, 0, 0, 0.0);
 		}
 	}
@@ -143,7 +154,7 @@ public final class Fx {
 			double neck = Math.sin(Math.PI * u); // widest at the middle of the bridge
 			double spread = 0.12 * neck * (1.0 - tightness * 0.6);
 			int color = u < 0.4 ? BLUE : (u > 0.6 ? RED : PURPLE);
-			level.sendParticles(opts(color, 1.0f), p.x, p.y, p.z, 1, spread, spread, spread, 0.0);
+			level.sendParticles(chargeOpts(color, 1.0f), p.x, p.y, p.z, 1, spread, spread, spread, 0.0);
 		}
 	}
 
@@ -208,37 +219,52 @@ public final class Fx {
 			double y = c.y + 0.5 + level.getRandom().nextDouble() * radius * 0.7;
 			level.sendParticles(opts(k % 2 == 0 ? 0x8A5CFF : VOID, 1.5f), c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r, 1, 0, 0, 0, 0.0);
 		}
-		streaks(level, c, inner, 3);
+		streaks(level, c, radius - 0.8, 4);
 		if (t % 12 == 0) {
-			splotches(level, c, inner, 2);
+			splotches(level, c, radius - 0.8, 3);
 		}
 	}
 
-	/** Red and blue lines that streak through a domain: short trails of glow particles all flying the same way. */
+	/** A random point on the upper part of a sphere around {@code c}, as a unit vector (the walls, not the floor). */
+	private static Vec3 wallDirection(ServerLevel level) {
+		double y = -0.15 + level.getRandom().nextDouble() * 1.15; // from just under eye level up to the top of the dome
+		double a = level.getRandom().nextDouble() * Math.PI * 2;
+		double r = Math.sqrt(Math.max(0.0, 1.0 - y * y));
+		return new Vec3(Math.cos(a) * r, y, Math.sin(a) * r);
+	}
+
+	/**
+	 * Red and blue lines that streak along the domain's walls: short trails of glow particles that start on the wall
+	 * and fly along its surface. {@code radius} is the distance from the centre to the wall.
+	 */
 	public static void streaks(ServerLevel level, Vec3 c, double radius, int count) {
 		for (int k = 0; k < count; k++) {
 			int color = level.getRandom().nextBoolean() ? BLUE : RED;
-			double a = level.getRandom().nextDouble() * Math.PI * 2;
-			double r = radius * Math.sqrt(level.getRandom().nextDouble());
-			double y = c.y + 1.0 + level.getRandom().nextDouble() * radius * 0.7;
-			Vec3 start = new Vec3(c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r);
-			Vec3 dir = new Vec3(level.getRandom().nextDouble() - 0.5, (level.getRandom().nextDouble() - 0.5) * 0.4,
-					level.getRandom().nextDouble() - 0.5).normalize();
+			Vec3 normal = wallDirection(level);
+			Vec3 start = c.add(normal.scale(radius));
+			Vec3 random = new Vec3(level.getRandom().nextDouble() - 0.5, level.getRandom().nextDouble() - 0.5,
+					level.getRandom().nextDouble() - 0.5);
+			Vec3 tangent = random.subtract(normal.scale(random.dot(normal)));
+			if (tangent.lengthSqr() < 1.0e-6) {
+				continue;
+			}
+			tangent = tangent.normalize();
 			for (int j = 0; j < 7; j++) {
-				Vec3 at = start.add(dir.scale(j * 0.7));
-				level.sendParticles(opts(color, 1.0f), at.x, at.y, at.z, 0, dir.x, dir.y, dir.z, 0.9);
+				Vec3 at = start.add(tangent.scale(j * 0.7));
+				level.sendParticles(opts(color, 1.0f), at.x, at.y, at.z, 0, tangent.x, tangent.y, tangent.z, 0.9);
 			}
 		}
 	}
 
-	/** Huge white paint splotches hanging in the dark, like the anime's domain. They sit still and fade by themselves. */
+	/**
+	 * Huge white paint splotches on the domain's walls, like the anime's domain. They sit still and fade by themselves.
+	 * {@code radius} is the distance from the centre to the wall.
+	 */
 	public static void splotches(ServerLevel level, Vec3 c, double radius, int count) {
 		for (int k = 0; k < count; k++) {
-			double a = level.getRandom().nextDouble() * Math.PI * 2;
-			double r = radius * Math.sqrt(level.getRandom().nextDouble());
-			double y = c.y + 1.5 + level.getRandom().nextDouble() * radius * 0.6;
+			Vec3 at = c.add(wallDirection(level).scale(radius));
 			var type = ModParticles.SPLOTCHES[level.getRandom().nextInt(ModParticles.SPLOTCHES.length)];
-			level.sendParticles(type, c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r, 1, 0, 0, 0, 0.0);
+			level.sendParticles(type, at.x, at.y, at.z, 1, 0, 0, 0, 0.0);
 		}
 	}
 

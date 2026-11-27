@@ -71,6 +71,17 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		ParticleProviderRegistry.getInstance().register(ModParticles.PURPLE_GLOW, EndRodParticle.Provider::new);
 		ParticleProviderRegistry.getInstance().register(ModParticles.VOID_WISP, EndRodParticle.Provider::new);
 		ParticleProviderRegistry.getInstance().register(ModParticles.BLACK_SPARK, EndRodParticle.Provider::new);
+		// Short-lived Blue and Red for the Hollow Purple charge: gone four ticks after they appear.
+		for (var shortLived : new net.minecraft.core.particles.SimpleParticleType[] {ModParticles.BLUE_SHORT, ModParticles.RED_SHORT}) {
+			ParticleProviderRegistry.getInstance().register(shortLived, sprites -> {
+				EndRodParticle.Provider inner = new EndRodParticle.Provider(sprites);
+				return (options, level, x, y, z, xa, ya, za, random) -> {
+					var particle = inner.createParticle(options, level, x, y, z, xa, ya, za, random);
+					particle.setLifetime(4);
+					return particle;
+				};
+			});
+		}
 		// The splotches are the same kind of particle as the others but drawn 8 to 16 times bigger, in random sizes.
 		for (var splotch : ModParticles.SPLOTCHES) {
 			ParticleProviderRegistry.getInstance().register(splotch, sprites -> {

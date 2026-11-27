@@ -65,19 +65,30 @@ final class BlockDomain {
 				}
 			}
 		}
-		// The floor inside the dome is black as well, so from the inside there is no visible edge: black ground, black
-		// walls, nothing to judge distance by. The ground's top block is replaced wherever it is within reach of the caster.
-		int floorReach = (int) Math.floor(radius - 1.0);
+		// The floor is black as well, so from the inside there is no visible edge: black ground, black walls, nothing
+		// to judge distance by. Every column out to the wall gets its top solid block replaced (following hills and
+		// drops from one block above the caster down to twelve below), and loose plants lying on it are cleared.
+		List<BlockPos> plants = new ArrayList<>();
+		int floorReach = (int) Math.ceil(radius + 1);
 		for (int dx = -floorReach; dx <= floorReach; dx++) {
 			for (int dz = -floorReach; dz <= floorReach; dz++) {
-				if (dx * dx + dz * dz > floorReach * floorReach) {
+				if (dx * dx + dz * dz >= outer) {
 					continue;
 				}
-				for (int k = -1; k >= -6; k--) { // from feet level down to the first solid block
+				for (int k = 1; k >= -12; k--) { // from just above the caster down to the first solid block
+					if (dx * dx + k * k + dz * dz >= outer) {
+						continue; // outside the sphere
+					}
 					BlockPos pos = origin.offset(dx, k, dz);
 					BlockState state = level.getBlockState(pos);
 					if (!state.getCollisionShape(level, pos).isEmpty()) {
 						shell.add(pos);
+						BlockPos above = pos.above();
+						BlockState aboveState = level.getBlockState(above);
+						if (!aboveState.isAir() && aboveState.getCollisionShape(level, above).isEmpty()
+								&& aboveState.getFluidState().isEmpty() && aboveState.getDestroySpeed(level, above) == 0) {
+							plants.add(above);
+						}
 						break;
 					}
 				}
@@ -90,9 +101,15 @@ final class BlockDomain {
 		for (int b = 0; b < batches; b++) {
 			final int from = b * perBatch;
 			final int to = Math.min(shell.size(), from + perBatch);
+			final boolean first = b == 0;
 			Scheduler.later(b, () -> {
 				if (domain.restored) {
 					return;
+				}
+				if (first) {
+					for (BlockPos plant : plants) {
+						domain.clearPlant(plant);
+					}
 				}
 				for (int i = from; i < to; i++) {
 					domain.place(shell.get(i));
@@ -114,6 +131,18 @@ final class BlockDomain {
 		original.put(pos.immutable(), state);
 		placed.put(pos.immutable(), shell);
 		level.setBlock(pos, shell, Block.UPDATE_CLIENTS);
+	}
+
+	/** Removes grass, flowers and the like so nothing sticks up out of the black floor; restored with everything else. */
+	private void clearPlant(BlockPos pos) {
+		BlockState state = level.getBlockState(pos);
+		if (state.isAir() || level.getBlockEntity(pos) != null) {
+			return;
+		}
+		BlockState air = Blocks.AIR.defaultBlockState();
+		original.put(pos.immutable(), state);
+		placed.put(pos.immutable(), air);
+		level.setBlock(pos, air, Block.UPDATE_CLIENTS);
 	}
 
 	/** Puts every block back, from the top down, over {@code ticks}. */

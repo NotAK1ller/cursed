@@ -880,7 +880,7 @@ public final class HonouredOne {
 		KitManager.hover(p, chargeTicks + 14); // in the air: float up and hold position while it charges and fires
 		Combat.anim(p, AnimPose.CHARGE, chargeTicks);
 		Combat.swing(p);
-		Fx.sound(level, p.position(), SoundEvents.BEACON_ACTIVATE, 1f, 0.5f);
+		Fx.sound(level, p.position(), ModSounds.PURPLE_CHARGE, 1.2f, 1f);
 
 		// Two tidy orbs, Blue on the left and Red on the right, glide together. When they touch they pull into each
 		// other like water droplets, then the Purple orb forms (purple only from then on), swells and fires.
@@ -913,7 +913,7 @@ public final class HonouredOne {
 				}
 			} else if (i == dropletEnd) {
 				Fx.puff(level, Fx.PURPLE, center.x, center.y, center.z, 30, 0.25, 0.25, 0.25, 0.25);
-				Fx.sound(level, center, SoundEvents.WARDEN_SONIC_BOOM, 0.8f, 1.6f);
+				Fx.sound(level, center, ModSounds.PURPLE_MERGE, 1.2f, 1f);
 			} else {
 				double grow = (i - dropletEnd) / (double) (chargeTicks - dropletEnd);
 				Fx.purpleOrb(level, center, 0.5 + 1.1 * grow, i);
@@ -946,7 +946,7 @@ public final class HonouredOne {
 		Set<LivingEntity> hit = new HashSet<>();
 		boolean[] done = {false};
 
-		Fx.sound(level, p.position(), SoundEvents.WARDEN_SONIC_BOOM, 1f, 0.6f);
+		Fx.sound(level, p.position(), ModSounds.PURPLE_FIRE, 1.5f, 1f);
 		Scheduler.repeat(0, 1, steps, i -> {
 			if (done[0]) {
 				return;

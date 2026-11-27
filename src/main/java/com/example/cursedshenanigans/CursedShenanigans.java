@@ -33,6 +33,7 @@ public class CursedShenanigans implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ModParticles.register();
+		ModSounds.register();
 		ModCommands.register();
 		PayloadTypeRegistry.clientboundPlay().register(KitSyncPayload.TYPE, KitSyncPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(UseMovePayload.TYPE, UseMovePayload.CODEC);

@@ -1,0 +1,5 @@
+{
+  "purple_charge": { "sounds": ["cursedshenanigans:purple_charge"] },
+  "purple_merge": { "sounds": ["cursedshenanigans:purple_merge"] },
+  "purple_fire": { "sounds": ["cursedshenanigans:purple_fire"] }
+}

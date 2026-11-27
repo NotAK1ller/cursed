@@ -17,6 +17,9 @@ public final class ModParticles {
 	public static final SimpleParticleType PURPLE_GLOW = FabricParticleTypes.simple();
 	public static final SimpleParticleType VOID_WISP = FabricParticleTypes.simple();
 	public static final SimpleParticleType BLACK_SPARK = FabricParticleTypes.simple();
+	/** Blue and Red that vanish after about four ticks, for the Hollow Purple charge (so none linger once purple forms). */
+	public static final SimpleParticleType BLUE_SHORT = FabricParticleTypes.simple();
+	public static final SimpleParticleType RED_SHORT = FabricParticleTypes.simple();
 	/**
 	 * Big white paint splotches for the domains, six different shapes (drawn extra large by a wrapper provider on the
 	 * client). Ids: white_splotch, white_splotch_1 ... white_splotch_5.
@@ -38,6 +41,8 @@ public final class ModParticles {
 		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("purple_glow"), PURPLE_GLOW);
 		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("void_wisp"), VOID_WISP);
 		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("black_spark"), BLACK_SPARK);
+		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("blue_short"), BLUE_SHORT);
+		Registry.register(BuiltInRegistries.PARTICLE_TYPE, CursedShenanigans.id("red_short"), RED_SHORT);
 		for (int i = 0; i < SPLOTCHES.length; i++) {
 			Registry.register(BuiltInRegistries.PARTICLE_TYPE,
 					CursedShenanigans.id(i == 0 ? "white_splotch" : "white_splotch_" + i), SPLOTCHES[i]);
