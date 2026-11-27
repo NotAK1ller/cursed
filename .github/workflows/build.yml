@@ -35,6 +35,17 @@ jobs:
                          net.minecraft.client.particle.EndRodParticle \
                          net.minecraft.client.particle.Particle \
                          net.minecraft.client.particle.SingleQuadParticle \
+                         net.minecraft.world.entity.player.PlayerSkin \
+                         net.minecraft.core.ClientAsset \
+                         net.minecraft.client.player.AbstractClientPlayer \
+                         net.minecraft.client.resources.SkinManager \
+                         net.minecraft.client.renderer.entity.player.AvatarRenderer \
+                         net.minecraft.client.renderer.entity.player.PlayerRenderer \
+                         net.minecraft.client.renderer.texture.TextureManager \
+                         net.minecraft.client.renderer.texture.DynamicTexture \
+                         net.minecraft.client.renderer.texture.AbstractTexture \
+                         net.minecraft.client.renderer.texture.SkinTextureDownloader \
+                         com.mojang.blaze3d.platform.NativeImage \
                          net.minecraft.world.level.block.Blocks; do
                   echo; echo "=== $c"; javap -p -cp "$JAR" "$c" 2>&1 | head -120
                 done
