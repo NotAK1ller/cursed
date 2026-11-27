@@ -112,6 +112,8 @@ public class CursedShenanigansClient implements ClientModInitializer {
 
 		ClientPlayNetworking.registerGlobalReceiver(HintPayload.TYPE,
 				(payload, context) -> ClientKitState.showHint(payload.message()));
+		ClientPlayNetworking.registerGlobalReceiver(com.example.cursedshenanigans.net.AwakenedPayload.TYPE,
+				(payload, context) -> ClientAwakened.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(AnimPayload.TYPE,
 				(payload, context) -> ClientAnim.apply(payload));
 		ClientPlayNetworking.registerGlobalReceiver(KitSyncPayload.TYPE,

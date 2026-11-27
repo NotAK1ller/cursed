@@ -227,3 +227,10 @@ If the compiler flags something, paste the error and it is usually a one-line re
 - `blue_glow` is light blue and cycles through three shades (`blue_glow`, `_2`, `_3`) over each particle's life.
 - Hollow Purple charge: two tidy orbs glide together, join with a droplet-style neck, then the purple forms. Purple, its flight and the Max Purple blast use no blue or red.
 - Small attacks (Lapse Blue, Reversal Red, Teleport) use far fewer particles. Melee (Rapid Punches, Twofold Kick, kicks) has no particles. Black Flash finishers use `black_spark` only.
+
+## Blue eyes (Six Eyes)
+
+While a player is awakened, black pixels inside their face (the 6 by 6 centre of the 8 by 8 face, both the base and hat layers) become Lapse Blue. Everyone sees it:
+the server sends the list of awakened players (`AwakenedPayload`), and `AvatarRendererMixin` swaps in a recoloured copy of the skin built by `EyeSkins`.
+"Black" means every colour channel at or below 38/255 (`BLACK_LIMIT`). Old 64x32 skins are left alone. The copy is made in the background the first time, so the
+eyes can take a moment to change on first use.

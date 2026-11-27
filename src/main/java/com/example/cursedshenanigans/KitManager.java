@@ -27,7 +27,11 @@ public final class KitManager {
 		return STATES.computeIfAbsent(player.getUUID(), id -> new KitState());
 	}
 
+	/** The awakened list last sent to clients, so it is only resent when it changes (and every five seconds regardless). */
+	private static String lastAwakened = null;
+
 	public static void clear() {
+		lastAwakened = null;
 		STATES.clear();
 		HonouredOne.reset();
 		Combat.clearDisarmed();
@@ -76,6 +80,29 @@ public final class KitManager {
 			blockUpkeep(player, s, now);
 			hoverUpkeep(player, s, now);
 			sync(player, s, now);
+		}
+		broadcastAwakened(server, now);
+	}
+
+	/** Tells every client which players are awakened, so everyone sees their blue eyes. */
+	private static void broadcastAwakened(MinecraftServer server, int now) {
+		StringBuilder list = new StringBuilder();
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			KitState s = STATES.get(player.getUUID());
+			if (s != null && s.awakened() && player.isAlive()) {
+				if (list.length() > 0) {
+					list.append(',');
+				}
+				list.append(player.getUUID());
+			}
+		}
+		String current = list.toString();
+		if (current.equals(lastAwakened) && now % 100 != 0) {
+			return;
+		}
+		lastAwakened = current;
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			ServerPlayNetworking.send(player, new com.example.cursedshenanigans.net.AwakenedPayload(current));
 		}
 	}
 

@@ -40,6 +40,8 @@ public class CursedShenanigans implements ModInitializer {
 
 		PayloadTypeRegistry.clientboundPlay().register(AnimPayload.TYPE, AnimPayload.CODEC);
 		PayloadTypeRegistry.clientboundPlay().register(HintPayload.TYPE, HintPayload.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(com.example.cursedshenanigans.net.AwakenedPayload.TYPE,
+				com.example.cursedshenanigans.net.AwakenedPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(DashPayload.TYPE, DashPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(BlockPayload.TYPE, BlockPayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(DashPayload.TYPE,
