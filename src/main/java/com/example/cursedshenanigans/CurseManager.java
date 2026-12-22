@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -25,28 +27,28 @@ import net.minecraft.world.phys.Vec3;
  * Grade 4 is the weakest, Grade 1 the strongest, and Special Grade (0) is a rare monster at high level.
  */
 final class CurseManager {
-	static final String TAG = "cs_curse";
-	private static final String GRADE_TAG = "cs_grade_";
 
-	private record Grade(EntityType<? extends Mob> type, String name, double health, double attack, int xp) {
+	private record Grade(String type, String name, double health, double attack, int xp) {
 	}
 
 	/** Indexed by grade: 0 = Special Grade, 1 to 4. */
 	private static final Grade[] GRADES = {
-			new Grade(EntityType.WARDEN, "Special Grade Curse", 300, 0, 600),
-			new Grade(EntityType.RAVAGER, "Grade 1 Curse", 140, 10, 220),
-			new Grade(EntityType.VINDICATOR, "Grade 2 Curse", 60, 7, 100),
-			new Grade(EntityType.HUSK, "Grade 3 Curse", 30, 4, 45),
-			new Grade(EntityType.VEX, "Grade 4 Curse", 14, 3, 20)
+			new Grade("warden", "Special Grade Curse", 300, 0, 600),
+			new Grade("ravager", "Grade 1 Curse", 140, 10, 220),
+			new Grade("vindicator", "Grade 2 Curse", 60, 7, 100),
+			new Grade("husk", "Grade 3 Curse", 30, 4, 45),
+			new Grade("vex", "Grade 4 Curse", 14, 3, 20)
 	};
 
 	private static final Map<UUID, Mob> TRACKED = new HashMap<>();
+	private static final Map<UUID, Integer> GRADE_OF = new HashMap<>();
 
 	private CurseManager() {
 	}
 
 	static void clear() {
 		TRACKED.clear();
+		GRADE_OF.clear();
 	}
 
 	/** Removes every live curse so none are saved into the world. */
@@ -55,11 +57,7 @@ final class CurseManager {
 			mob.discard();
 		}
 		TRACKED.clear();
-	}
-
-	/** True for a curse that is not one of this session's spawns (left over in a saved chunk). */
-	static boolean isStrayCurse(Entity entity) {
-		return entity.getTags().contains(TAG) && !TRACKED.containsKey(entity.getUUID());
+		GRADE_OF.clear();
 	}
 
 	static void tick(MinecraftServer server) {
@@ -69,12 +67,14 @@ final class CurseManager {
 		while (it.hasNext()) {
 			Mob mob = it.next();
 			if (!mob.isAlive() || mob.isRemoved()) {
+				GRADE_OF.remove(mob.getUUID());
 				it.remove();
 				continue;
 			}
 			ServerLevel level = Combat.levelOf(mob);
 			if (mob.tickCount > Balance.CURSE_LIFETIME_TICKS || nearestPlayerDistanceSqr(level, mob) > sq(Balance.CURSE_DESPAWN_DISTANCE)) {
 				mob.discard();
+				GRADE_OF.remove(mob.getUUID());
 				it.remove();
 				continue;
 			}
@@ -157,13 +157,12 @@ final class CurseManager {
 			return false;
 		}
 		Grade g = GRADES[grade];
-		Entity entity = g.type().create(level, EntitySpawnReason.EVENT);
+		EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace(g.type()));
+		Entity entity = type.create(level, EntitySpawnReason.EVENT);
 		if (!(entity instanceof Mob mob)) {
 			return false;
 		}
 		mob.setPos(spot.x, spot.y, spot.z);
-		mob.addTag(TAG);
-		mob.addTag(GRADE_TAG + grade);
 		mob.setCustomName(Component.literal(g.name()));
 		mob.setCustomNameVisible(true);
 		var health = mob.getAttribute(Attributes.MAX_HEALTH);
@@ -177,6 +176,7 @@ final class CurseManager {
 		}
 		mob.setTarget(player);
 		TRACKED.put(mob.getUUID(), mob);
+		GRADE_OF.put(mob.getUUID(), grade);
 		level.addFreshEntity(mob);
 		return true;
 	}
@@ -206,16 +206,12 @@ final class CurseManager {
 
 	/** Called when anything dies with a player as the killer: curses pay out experience. */
 	static void onDeath(Entity victim, ServerPlayer killer) {
-		if (!victim.getTags().contains(TAG)) {
+		Integer found = GRADE_OF.remove(victim.getUUID());
+		if (found == null) {
 			return;
 		}
 		TRACKED.remove(victim.getUUID());
-		int grade = 4;
-		for (int i = 0; i < GRADES.length; i++) {
-			if (victim.getTags().contains(GRADE_TAG + i)) {
-				grade = i;
-			}
-		}
+		int grade = found;
 		int xp = GRADES[grade].xp();
 		Combat.actionBar(killer, "Exorcised " + GRADES[grade].name() + "  +" + xp + " XP");
 		KitManager.gainXp(killer, xp);

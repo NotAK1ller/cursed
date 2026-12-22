@@ -76,13 +76,6 @@ public class CursedShenanigans implements ModInitializer {
 			}
 		});
 
-		// Curses that were saved with the world (or left behind by a crash) are removed on load.
-		net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
-			if (CurseManager.isStrayCurse(entity)) {
-				entity.discard();
-			}
-		});
-
 		// Domain walls cannot be mined out of.
 		PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) ->
 				!(world instanceof ServerLevel serverLevel && BlockDomain.isShell(serverLevel, pos)));
