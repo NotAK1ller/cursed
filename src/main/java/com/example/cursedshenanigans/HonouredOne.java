@@ -316,7 +316,7 @@ public final class HonouredOne {
 			Combat.push(victim, away.scale(1.3).add(0, 0.45, 0));
 		}
 		if (Balance.RED_BREAKS_BLOCKS) {
-			atomizeBlocks(level, center, Balance.RED_CRATER_RADIUS, Balance.RED_DROP_CHANCE);
+			atomizeBlocks(level, center, Balance.RED_CRATER_RADIUS, Balance.RED_DROP_CHANCE, false);
 		}
 		Fx.dust(level, center, Fx.RED, 3.0f, 24, radius * 0.4);
 		Fx.sound(level, center, SoundEvents.LIGHTNING_BOLT_THUNDER, 0.6f, 1.5f);
@@ -681,7 +681,7 @@ public final class HonouredOne {
 				finished[0] = true;
 				Vec3 end = start.add(dir.scale(to));
 				if (Balance.RED_BREAKS_BLOCKS && blocked) {
-					atomizeBlocks(level, end, Balance.RED_MAX_CRATER_RADIUS, Balance.RED_DROP_CHANCE);
+					atomizeBlocks(level, end, Balance.RED_MAX_CRATER_RADIUS, Balance.RED_DROP_CHANCE, false);
 					Fx.puff(level, Fx.RED, end.x, end.y, end.z, 40, 1.5, 1.5, 1.5, 0.3);
 					Fx.sound(level, end, SoundEvents.LIGHTNING_BOLT_THUNDER, 1f, 1.2f);
 				}
@@ -969,7 +969,7 @@ public final class HonouredOne {
 				}
 			}
 			if (Balance.PURPLE_BREAKS_BLOCKS) {
-				int broken = atomizeBlocks(level, pos, 2, Balance.PURPLE_DROP_CHANCE);
+				int broken = atomizeBlocks(level, pos, 2, Balance.PURPLE_DROP_CHANCE, true);
 				budget[0] -= broken * Balance.PURPLE_X_LOSS;
 				budget[1] -= broken * Balance.PURPLE_Y_LOSS;
 			}
@@ -977,7 +977,7 @@ public final class HonouredOne {
 	}
 
 	/** Removes blocks in a sphere; each one has {@code dropChance} to drop as an item. Returns how many were removed. */
-	private static int atomizeBlocks(ServerLevel level, Vec3 center, int radius, float dropChance) {
+	private static int atomizeBlocks(ServerLevel level, Vec3 center, int radius, float dropChance, boolean everything) {
 		BlockPos origin = BlockPos.containing(center);
 		int removed = 0;
 		for (int dx = -radius; dx <= radius; dx++) {
@@ -987,7 +987,7 @@ public final class HonouredOne {
 						continue;
 					}
 					BlockPos pos = origin.offset(dx, dy, dz);
-					if (breakBlock(level, pos, dropChance)) {
+					if (breakBlock(level, pos, dropChance, everything)) {
 						removed++;
 					}
 				}
@@ -996,10 +996,17 @@ public final class HonouredOne {
 		return removed;
 	}
 
-	private static boolean breakBlock(ServerLevel level, BlockPos pos, float dropChance) {
+	private static boolean breakBlock(ServerLevel level, BlockPos pos, float dropChance, boolean everything) {
 		BlockState state = level.getBlockState(pos);
-		// Hollow Purple and Max Purple break everything except bedrock (and a domain's own dome).
-		if (state.isAir() || state.is(Blocks.BEDROCK) || BlockDomain.isShell(level, pos)) {
+		if (state.isAir() || BlockDomain.isShell(level, pos)) {
+			return false;
+		}
+		if (everything) {
+			// Hollow Purple and Max Purple break everything except bedrock (and a domain's own dome).
+			if (state.is(Blocks.BEDROCK)) {
+				return false;
+			}
+		} else if (state.getDestroySpeed(level, pos) < 0 || Combat.blastResistant(state)) {
 			return false;
 		}
 		if (dropChance > 0f && level.getRandom().nextFloat() < dropChance) {
@@ -1136,7 +1143,7 @@ public final class HonouredOne {
 					if ((dx * dx + dz * dz) / (double) (rx * rx) + vertical > 1.0) {
 						continue;
 					}
-					breakBlock(level, origin.offset(dx, dy, dz), Balance.NUKE_DROP_CHANCE);
+					breakBlock(level, origin.offset(dx, dy, dz), Balance.NUKE_DROP_CHANCE, true);
 				}
 			}
 		});
