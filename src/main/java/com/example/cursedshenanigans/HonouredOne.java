@@ -998,7 +998,8 @@ public final class HonouredOne {
 
 	private static boolean breakBlock(ServerLevel level, BlockPos pos, float dropChance) {
 		BlockState state = level.getBlockState(pos);
-		if (state.isAir() || state.getDestroySpeed(level, pos) < 0 || Combat.blastResistant(state) || BlockDomain.isShell(level, pos)) {
+		// Hollow Purple and Max Purple break everything except bedrock (and a domain's own dome).
+		if (state.isAir() || state.is(Blocks.BEDROCK) || BlockDomain.isShell(level, pos)) {
 			return false;
 		}
 		if (dropChance > 0f && level.getRandom().nextFloat() < dropChance) {
