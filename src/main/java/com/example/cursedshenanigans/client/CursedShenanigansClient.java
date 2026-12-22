@@ -25,6 +25,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 
 public class CursedShenanigansClient implements ClientModInitializer {
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(CursedShenanigans.id("jujutsu_kaisen"));
@@ -103,6 +104,13 @@ public class CursedShenanigansClient implements ClientModInitializer {
 					return particle;
 				};
 			});
+		}
+
+		for (int grade = 0; grade < com.example.cursedshenanigans.ModEntities.TYPES.length; grade++) {
+			Identifier texture = CursedShenanigans.id("textures/entity/" + com.example.cursedshenanigans.ModEntities.IDS[grade] + ".png");
+			float size = com.example.cursedshenanigans.ModEntities.SCALE[grade];
+			net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
+					com.example.cursedshenanigans.ModEntities.TYPES[grade], context -> new CurseRenderer(context, texture, size));
 		}
 
 		for (Input input : Input.ALL) {

@@ -9,5 +9,10 @@
 	"key.cursedshenanigans.zero_point_two": "0.2 Second Domain",
 	"key.cursedshenanigans.ultimate": "Ultimate modifier (hold)",
 	"key.cursedshenanigans.dash": "Dash",
-	"key.cursedshenanigans.block": "Block (hold)"
+	"key.cursedshenanigans.block": "Block (hold)",
+	"entity.cursedshenanigans.curse_special": "Special Grade Curse",
+	"entity.cursedshenanigans.curse_grade_1": "Grade 1 Curse",
+	"entity.cursedshenanigans.curse_grade_2": "Grade 2 Curse",
+	"entity.cursedshenanigans.curse_grade_3": "Grade 3 Curse",
+	"entity.cursedshenanigans.curse_grade_4": "Grade 4 Curse"
 }

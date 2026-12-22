@@ -8,17 +8,13 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -28,27 +24,25 @@ import net.minecraft.world.phys.Vec3;
  */
 final class CurseManager {
 
-	private record Grade(String type, String name, double health, double attack, int xp) {
+	private record Grade(String name, int xp) {
 	}
 
-	/** Indexed by grade: 0 = Special Grade, 1 to 4. */
+	/** Indexed by grade: 0 = Special Grade, 1 to 4. Stats live in {@link ModEntities}. */
 	private static final Grade[] GRADES = {
-			new Grade("warden", "Special Grade Curse", 300, 0, 600),
-			new Grade("ravager", "Grade 1 Curse", 140, 10, 220),
-			new Grade("vindicator", "Grade 2 Curse", 60, 7, 100),
-			new Grade("husk", "Grade 3 Curse", 30, 4, 45),
-			new Grade("vex", "Grade 4 Curse", 14, 3, 20)
+			new Grade("Special Grade Curse", 600),
+			new Grade("Grade 1 Curse", 220),
+			new Grade("Grade 2 Curse", 100),
+			new Grade("Grade 3 Curse", 45),
+			new Grade("Grade 4 Curse", 20)
 	};
 
 	private static final Map<UUID, Mob> TRACKED = new HashMap<>();
-	private static final Map<UUID, Integer> GRADE_OF = new HashMap<>();
 
 	private CurseManager() {
 	}
 
 	static void clear() {
 		TRACKED.clear();
-		GRADE_OF.clear();
 	}
 
 	/** Removes every live curse so none are saved into the world. */
@@ -57,7 +51,6 @@ final class CurseManager {
 			mob.discard();
 		}
 		TRACKED.clear();
-		GRADE_OF.clear();
 	}
 
 	static void tick(MinecraftServer server) {
@@ -67,14 +60,12 @@ final class CurseManager {
 		while (it.hasNext()) {
 			Mob mob = it.next();
 			if (!mob.isAlive() || mob.isRemoved()) {
-				GRADE_OF.remove(mob.getUUID());
 				it.remove();
 				continue;
 			}
 			ServerLevel level = Combat.levelOf(mob);
 			if (mob.tickCount > Balance.CURSE_LIFETIME_TICKS || nearestPlayerDistanceSqr(level, mob) > sq(Balance.CURSE_DESPAWN_DISTANCE)) {
 				mob.discard();
-				GRADE_OF.remove(mob.getUUID());
 				it.remove();
 				continue;
 			}
@@ -157,26 +148,15 @@ final class CurseManager {
 			return false;
 		}
 		Grade g = GRADES[grade];
-		EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace(g.type()));
-		Entity entity = type.create(level, EntitySpawnReason.EVENT);
-		if (!(entity instanceof Mob mob)) {
+		Curse mob = ModEntities.TYPES[grade].create(level, EntitySpawnReason.EVENT);
+		if (mob == null) {
 			return false;
 		}
 		mob.setPos(spot.x, spot.y, spot.z);
 		mob.setCustomName(Component.literal(g.name()));
 		mob.setCustomNameVisible(true);
-		var health = mob.getAttribute(Attributes.MAX_HEALTH);
-		if (health != null) {
-			health.setBaseValue(g.health());
-			mob.setHealth((float) g.health());
-		}
-		var attack = mob.getAttribute(Attributes.ATTACK_DAMAGE);
-		if (attack != null && g.attack() > 0) {
-			attack.setBaseValue(g.attack());
-		}
 		mob.setTarget(player);
 		TRACKED.put(mob.getUUID(), mob);
-		GRADE_OF.put(mob.getUUID(), grade);
 		level.addFreshEntity(mob);
 		return true;
 	}
@@ -206,12 +186,11 @@ final class CurseManager {
 
 	/** Called when anything dies with a player as the killer: curses pay out experience. */
 	static void onDeath(Entity victim, ServerPlayer killer) {
-		Integer found = GRADE_OF.remove(victim.getUUID());
-		if (found == null) {
+		if (!(victim instanceof Curse curse)) {
 			return;
 		}
 		TRACKED.remove(victim.getUUID());
-		int grade = found;
+		int grade = curse.grade();
 		int xp = GRADES[grade].xp();
 		Combat.actionBar(killer, "Exorcised " + GRADES[grade].name() + "  +" + xp + " XP");
 		KitManager.gainXp(killer, xp);
