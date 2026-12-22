@@ -107,10 +107,15 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		}
 
 		for (int grade = 0; grade < com.example.cursedshenanigans.ModEntities.TYPES.length; grade++) {
-			Identifier texture = CursedShenanigans.id("textures/entity/" + com.example.cursedshenanigans.ModEntities.IDS[grade] + ".png");
-			float size = com.example.cursedshenanigans.ModEntities.SCALE[grade];
+			final int g = grade;
+			Identifier texture = CursedShenanigans.id("textures/entity/" + com.example.cursedshenanigans.ModEntities.IDS[g] + ".png");
+			net.minecraft.client.model.geom.ModelLayerLocation layer = new net.minecraft.client.model.geom.ModelLayerLocation(
+					CursedShenanigans.id(com.example.cursedshenanigans.ModEntities.IDS[g]), "main");
+			net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry.registerModelLayer(layer, () -> CurseModel.createLayer(g));
+			float shadow = com.example.cursedshenanigans.ModEntities.WIDTH[g] * 0.5f;
 			net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
-					com.example.cursedshenanigans.ModEntities.TYPES[grade], context -> new CurseRenderer(context, texture, size));
+					com.example.cursedshenanigans.ModEntities.TYPES[g],
+					context -> new CurseRenderer(context, new CurseModel(context.bakeLayer(layer)), texture, shadow));
 		}
 
 		for (Input input : Input.ALL) {

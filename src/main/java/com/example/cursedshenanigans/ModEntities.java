@@ -13,8 +13,9 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 
 /** The five curse entity types, one per grade (index 0 = Special Grade, 1 to 4). */
 public final class ModEntities {
-	/** Visual and hitbox scale per grade. */
-	public static final float[] SCALE = {2.2f, 1.5f, 1.1f, 0.9f, 0.7f};
+	/** Hitbox size per grade, matched to the models in CurseModel. */
+	public static final float[] WIDTH = {1.8f, 0.9f, 1.4f, 0.7f, 0.8f};
+	public static final float[] HEIGHT = {3.4f, 2.5f, 2.0f, 1.9f, 1.5f};
 	public static final String[] IDS = {"curse_special", "curse_grade_1", "curse_grade_2", "curse_grade_3", "curse_grade_4"};
 	private static final double[] HEALTH = {300, 140, 60, 30, 14};
 	private static final double[] ATTACK = {14, 10, 7, 4, 3};
@@ -32,7 +33,7 @@ public final class ModEntities {
 			Identifier id = CursedShenanigans.id(IDS[i]);
 			ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id);
 			EntityType<Curse> type = EntityType.Builder.<Curse>of((t, level) -> new Curse(t, level, grade), MobCategory.MONSTER)
-					.sized(0.6f * SCALE[i], 1.95f * SCALE[i])
+					.sized(WIDTH[i], HEIGHT[i])
 					.noSave()
 					.noLootTable()
 					.build(key);

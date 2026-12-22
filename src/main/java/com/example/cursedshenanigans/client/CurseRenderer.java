@@ -1,20 +1,23 @@
 package com.example.cursedshenanigans.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import com.example.cursedshenanigans.Curse;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.ZombieRenderer;
+import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.state.ZombieRenderState;
 import net.minecraft.resources.Identifier;
 
-/** Draws a curse with the humanoid model, its own dark texture, and a grade-dependent size. */
-public class CurseRenderer extends ZombieRenderer {
+/** Draws a curse with its grade's own model and texture. */
+public class CurseRenderer extends HumanoidMobRenderer<Curse, ZombieRenderState, CurseModel> {
 	private final Identifier texture;
-	private final float size;
 
-	public CurseRenderer(EntityRendererProvider.Context context, Identifier texture, float size) {
-		super(context);
+	public CurseRenderer(EntityRendererProvider.Context context, CurseModel model, Identifier texture, float shadow) {
+		super(context, model, shadow);
 		this.texture = texture;
-		this.size = size;
+	}
+
+	@Override
+	public ZombieRenderState createRenderState() {
+		return new ZombieRenderState();
 	}
 
 	@Override
@@ -23,8 +26,8 @@ public class CurseRenderer extends ZombieRenderer {
 	}
 
 	@Override
-	protected void scale(ZombieRenderState state, PoseStack poseStack) {
-		super.scale(state, poseStack);
-		poseStack.scale(size, size, size);
+	public void extractRenderState(Curse curse, ZombieRenderState state, float partialTick) {
+		super.extractRenderState(curse, state, partialTick);
+		state.isAggressive = curse.isAggressive(); // raises the arms like a zombie
 	}
 }
