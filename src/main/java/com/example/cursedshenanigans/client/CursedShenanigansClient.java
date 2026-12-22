@@ -27,7 +27,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class CursedShenanigansClient implements ClientModInitializer {
-	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(CursedShenanigans.id("honoured_one"));
+	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(CursedShenanigans.id("jujutsu_kaisen"));
 
 	/**
 	 * Default keys, in the same order as {@link Input#ALL}. The Roblox game uses 1 to 4 for skills, but those are the
@@ -39,20 +39,21 @@ public class CursedShenanigansClient implements ClientModInitializer {
 			InputConstants.KEY_C, // slot 3
 			InputConstants.KEY_V, // slot 4
 			InputConstants.KEY_R, // special (Limitless)
-			InputConstants.KEY_G, // awaken (Six Eyes)
-			InputConstants.KEY_H  // 0.2 Domain
+			InputConstants.KEY_G, // Six Eyes toggle
+			InputConstants.KEY_H  // 0.2 Second Domain
 	};
 
 	private static final KeyMapping[] KEYS = new KeyMapping[Input.ALL.length];
 	private static KeyMapping dashKey;
 	private static KeyMapping blockKey;
+	private static KeyMapping ultimateKey;
 	private static boolean blockHeld = false;
 
 	// ---- HUD layout, in GUI pixels. The awakening bar sits HUD_BOTTOM_OFFSET above the bottom of the screen and the
 	// ability slots stack on top of it. 62 clears the hotbar, XP bar, hearts and hunger (and one extra row of armor
 	// or absorption). Raise it if your status bars stack higher.
 	private static final int HUD_BOTTOM_OFFSET = 50;
-	private static final int SLOT_COUNT = 6;
+	private static final int SLOT_COUNT = 7;
 	private static final int SLOT_MAX_WIDTH = 54;
 	/** Slot height depends on how many lines the longest move name needs; recomputed every frame. */
 	private static int slotHeight = 30;
@@ -71,6 +72,16 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		ParticleProviderRegistry.getInstance().register(ModParticles.PURPLE_GLOW, EndRodParticle.Provider::new);
 		ParticleProviderRegistry.getInstance().register(ModParticles.VOID_WISP, EndRodParticle.Provider::new);
 		ParticleProviderRegistry.getInstance().register(ModParticles.BLACK_SPARK, EndRodParticle.Provider::new);
+		// Tiny blue eye sparks: a fraction of the normal size, gone after about half a second.
+		ParticleProviderRegistry.getInstance().register(ModParticles.EYE_SPARK, sprites -> {
+			EndRodParticle.Provider inner = new EndRodParticle.Provider(sprites);
+			return (options, level, x, y, z, xa, ya, za, random) -> {
+				var particle = inner.createParticle(options, level, x, y, z, xa, ya, za, random);
+				particle.scale(0.45f);
+				particle.setLifetime(8 + random.nextInt(6));
+				return particle;
+			};
+		});
 		// Short-lived Blue and Red for the Hollow Purple charge: gone four ticks after they appear.
 		for (var shortLived : new net.minecraft.core.particles.SimpleParticleType[] {ModParticles.BLUE_SHORT, ModParticles.RED_SHORT}) {
 			ParticleProviderRegistry.getInstance().register(shortLived, sprites -> {
@@ -110,6 +121,10 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		blockKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key." + CursedShenanigans.MOD_ID + ".block", InputConstants.Type.KEYBOARD, InputConstants.KEY_F, CATEGORY));
 
+		// Hold this with Z X C V to use the ultimate version of that slot.
+		ultimateKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key." + CursedShenanigans.MOD_ID + ".ultimate", InputConstants.Type.KEYBOARD, InputConstants.KEY_LALT, CATEGORY));
+
 		ClientPlayNetworking.registerGlobalReceiver(HintPayload.TYPE,
 				(payload, context) -> ClientKitState.showHint(payload.message()));
 		ClientPlayNetworking.registerGlobalReceiver(com.example.cursedshenanigans.net.AwakenedPayload.TYPE,
@@ -121,6 +136,7 @@ public class CursedShenanigansClient implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			ClientKitState.tick();
+			EyeParticles.tick(client);
 			ClientAnim.tick();
 			updateFovEffects(client);
 			if (client.player == null) {
@@ -128,7 +144,7 @@ public class CursedShenanigansClient implements ClientModInitializer {
 			}
 			for (Input input : Input.ALL) {
 				while (KEYS[input.id()].consumeClick()) {
-					ClientPlayNetworking.send(new UseMovePayload(input.id()));
+					ClientPlayNetworking.send(new UseMovePayload(input.id(), ultimateKey.isDown()));
 				}
 			}
 			while (dashKey.consumeClick()) {
@@ -146,12 +162,13 @@ public class CursedShenanigansClient implements ClientModInitializer {
 			}
 		});
 
-		HudElementRegistry.addLast(CursedShenanigans.id("honoured_one_hud"), CursedShenanigansClient::renderHud);
+		HudElementRegistry.addLast(CursedShenanigans.id("jujutsu_kaisen_hud"), CursedShenanigansClient::renderHud);
 	}
 
 	/**
-	 * Draws, centred above the hotbar: a status line, six ability slots (the four skills, the special, and the
-	 * awaken key which becomes 0.2 Domain during Six Eyes), and the awakening bar underneath them.
+	 * Draws, centred above the hotbar: a status line, seven ability slots (Z X C V, Teleport, Six Eyes, 0.2 Second
+	 * Domain), the level and experience line, and the cursed energy bar underneath. While the ultimate key is held,
+	 * the four skill slots show their ultimate moves. Every slot shows its cursed energy cost, or the level it unlocks at.
 	 */
 	private static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker tickCounter) {
 		Minecraft mc = Minecraft.getInstance();
@@ -161,33 +178,29 @@ public class CursedShenanigansClient implements ClientModInitializer {
 
 		int screenW = mc.getWindow().getGuiScaledWidth();
 		int screenH = mc.getWindow().getGuiScaledHeight();
-		boolean awakened = ClientKitState.awakened();
+		boolean ultimate = ultimateKey.isDown();
 		boolean combo = ClientKitState.comboActive();
 
-		// The HUD is drawn in GUI pixels, so it already follows the GUI Scale setting. On large GUI scales the
-		// screen has fewer GUI pixels, so the slots shrink to fit (at most a third of the screen width).
 		int slotW = Math.min(SLOT_MAX_WIDTH, (screenW - 24 - SLOT_GAP * (SLOT_COUNT - 1)) / SLOT_COUNT);
 		slotW = Math.max(34, slotW);
 		int totalW = slotW * SLOT_COUNT + SLOT_GAP * (SLOT_COUNT - 1);
 		int left = (screenW - totalW) / 2;
 
-		// Move names wrap onto up to three lines; the slots grow just enough for the longest one.
-		Input[] slotInputs = {
+		Input[] slots = {
 				Input.SLOT_1, Input.SLOT_2, Input.SLOT_3, Input.SLOT_4, Input.SPECIAL,
-				awakened ? Input.ZERO_POINT_TWO : Input.AWAKEN
+				Input.AWAKEN, Input.ZERO_POINT_TWO
 		};
 		int maxLines = 1;
-		for (Input in : slotInputs) {
-			Move named = in == Input.SLOT_2 && awakened && combo ? Move.HOLLOW_PURPLE_NUKE : in.move(awakened);
+		for (Input in : slots) {
+			Move named = displayMove(in, ultimate, combo);
 			maxLines = Math.max(maxLines, Math.min(3, wrap(mc, named.shortName, slotW - 4).size()));
 		}
-		slotHeight = 12 + maxLines * 9 + 2;
+		slotHeight = 12 + maxLines * 9 + 11;
 
 		int barY = screenH - HUD_BOTTOM_OFFSET;
-		int slotsY = barY - 3 - slotHeight;
+		int slotsY = barY - 14 - slotHeight;
 		int labelY = slotsY - 10;
 
-		// Hint line (move messages such as "Launched - press Teleport"), above everything else
 		if (ClientKitState.hintTicks > 0 && !ClientKitState.hint.isEmpty()) {
 			drawCentered(graphics, mc, ClientKitState.hint, screenW / 2, labelY - 12, 0xFFFFE8A0);
 		}
@@ -195,67 +208,68 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		// Status line above the slots
 		String label;
 		int labelColor;
-		if (combo) {
-			label = "[" + keyName(Input.SLOT_2) + "] Max Purple  " + ((ClientKitState.comboTicks + 19) / 20) + "s";
+		if (combo && ClientKitState.level >= Move.HOLLOW_PURPLE_NUKE.unlockLevel) {
+			label = "[" + keyName(Input.SLOT_2) + "] with ultimate: Max Purple  " + ((ClientKitState.comboTicks + 19) / 20) + "s";
 			labelColor = COLOR_COMBO;
-		} else if (awakened) {
-			label = "Six Eyes  " + ((ClientKitState.awakenedTicks + 19) / 20) + "s";
-			labelColor = 0xFFBFE6FF;
-		} else if (ClientKitState.awakeningBar >= 100f) {
-			label = "[" + keyName(Input.AWAKEN) + "] Awaken";
+		} else if (ClientKitState.sixEyes) {
+			label = "Six Eyes active";
 			labelColor = 0xFFBFE6FF;
 		} else {
-			label = "Awakening  " + (int) ClientKitState.awakeningBar + "%";
+			label = "Hold [" + ultimateKey.getTranslatedKeyMessage().getString() + "] for ultimates";
 			labelColor = 0xFFE6D5FF;
 		}
 		drawCentered(graphics, mc, label, screenW / 2, labelY, labelColor);
 
-		// Ability slots
-		Input[] slots = {
-				Input.SLOT_1, Input.SLOT_2, Input.SLOT_3, Input.SLOT_4, Input.SPECIAL,
-				awakened ? Input.ZERO_POINT_TWO : Input.AWAKEN
-		};
 		for (int i = 0; i < slots.length; i++) {
-			drawSlot(graphics, mc, slots[i], left + i * (slotW + SLOT_GAP), slotsY, slotW, awakened, combo);
+			drawSlot(graphics, mc, slots[i], left + i * (slotW + SLOT_GAP), slotsY, slotW, ultimate, combo);
 		}
 
-		// Awakening bar: fills as you deal damage, drains while Six Eyes lasts
-		float fraction = awakened
-				? (float) ClientKitState.awakenedTicks / Balance.AWAKENED_DURATION_TICKS
-				: ClientKitState.awakeningBar / Balance.MAX_AWAKENING;
+		// Level and experience line
+		String xpText = ClientKitState.xpToNext > 0
+				? "Lv " + ClientKitState.level + "   XP " + ClientKitState.xp + "/" + ClientKitState.xpToNext
+				: "Lv " + ClientKitState.level + " (MAX)";
+		drawCentered(graphics, mc, xpText, screenW / 2, barY - 11, 0xFFE6D5FF);
+
+		// Cursed energy bar
+		float fraction = ClientKitState.maxCe <= 0 ? 0f : ClientKitState.ce / ClientKitState.maxCe;
 		int filled = (int) (totalW * Math.max(0f, Math.min(1f, fraction)));
 		graphics.fill(left - 1, barY - 1, left + totalW + 1, barY + BAR_HEIGHT + 1, 0xFF000000);
 		graphics.fill(left, barY, left + totalW, barY + BAR_HEIGHT, 0xFF101830);
-		graphics.fill(left, barY, left + filled, barY + BAR_HEIGHT, awakened ? COLOR_AWAKENED : 0xFF3A7BFF);
+		graphics.fill(left, barY, left + filled, barY + BAR_HEIGHT, ClientKitState.sixEyes ? COLOR_AWAKENED : 0xFF3A7BFF);
+		String ceText = "CE " + (int) ClientKitState.ce + "/" + (int) ClientKitState.maxCe;
+		drawCentered(graphics, mc, ceText, screenW / 2, barY + BAR_HEIGHT + 2, 0xFFBFD8FF);
+	}
+
+	private static Move displayMove(Input input, boolean ultimate, boolean combo) {
+		if (input == Input.SLOT_2 && ultimate && combo && ClientKitState.level >= Move.HOLLOW_PURPLE_NUKE.unlockLevel) {
+			return Move.HOLLOW_PURPLE_NUKE;
+		}
+		return input.move(ultimate);
 	}
 
 	private static void drawSlot(GuiGraphicsExtractor graphics, Minecraft mc, Input input, int x, int y, int w,
-			boolean awakened, boolean combo) {
-		Move move = input.move(awakened);
-		boolean nuke = input == Input.SLOT_2 && awakened && combo;
-		if (nuke) {
-			move = Move.HOLLOW_PURPLE_NUKE;
-		}
+			boolean ultimate, boolean combo) {
+		Move move = displayMove(input, ultimate, combo);
+		boolean nuke = move == Move.HOLLOW_PURPLE_NUKE;
 		// The nuke has no cooldown of its own; it uses Red MAX's.
 		Move cooldownMove = nuke ? Move.REVERSAL_RED_MAX : move;
 
-		int cooldown = 0;
-		int total = 1;
-		boolean usable;
-		if (input == Input.AWAKEN) {
-			usable = ClientKitState.awakeningBar >= 100f;
-		} else {
-			cooldown = ClientKitState.COOLDOWNS[cooldownMove.ordinal()];
-			total = Math.max(1, cooldownMove.cooldownTicks);
-			usable = cooldown <= 0;
-		}
+		boolean locked = ClientKitState.level < move.unlockLevel;
+		int cost = Math.round(move.ceCost * (ClientKitState.sixEyes ? Balance.SIX_EYES_COST_MULT : 1f));
+		boolean affordable = ClientKitState.ce >= cost;
+		int cooldown = ClientKitState.COOLDOWNS[cooldownMove.ordinal()];
+		int total = Math.max(1, cooldownMove.cooldownTicks);
+		boolean usable = !locked && cooldown <= 0 && affordable;
+		boolean sixEyesOn = input == Input.AWAKEN && ClientKitState.sixEyes;
 
 		int border;
-		if (!usable) {
+		if (locked) {
+			border = 0xFF2A2A2A;
+		} else if (!usable) {
 			border = COLOR_COOLDOWN;
 		} else if (nuke) {
 			border = COLOR_COMBO;
-		} else if (awakened || input == Input.AWAKEN) {
+		} else if (sixEyesOn || (ultimate && input.move(true) != input.move(false))) {
 			border = COLOR_AWAKENED;
 		} else {
 			border = COLOR_READY;
@@ -264,24 +278,23 @@ public class CursedShenanigansClient implements ClientModInitializer {
 		graphics.fill(x - 1, y - 1, x + w + 1, y + slotHeight + 1, border);
 		graphics.fill(x, y, x + w, y + slotHeight, 0xE0101018);
 
-		if (input == Input.AWAKEN && !usable) {
-			// Rises from the bottom as the awakening bar fills
-			int rise = (int) (slotHeight * Math.min(1f, ClientKitState.awakeningBar / Balance.MAX_AWAKENING));
-			graphics.fill(x, y + slotHeight - rise, x + w, y + slotHeight, 0x503A7BFF);
-		}
-		if (cooldown > 0) {
-			// Dark cover that shrinks as the cooldown runs out
+		if (!locked && cooldown > 0) {
 			int cover = (int) (slotHeight * Math.min(1f, cooldown / (float) total));
 			graphics.fill(x, y, x + w, y + cover, 0xB0000000);
 		}
 
-		int textColor = usable ? 0xFFE6D5FF : 0xFF8A8A96;
+		int dim = 0xFF8A8A96;
+		int textColor = usable ? 0xFFE6D5FF : dim;
 		drawCentered(graphics, mc, "[" + keyName(input) + "]", x + w / 2, y + 2, textColor);
 		List<String> nameLines = wrap(mc, move.shortName, w - 4);
 		for (int line = 0; line < Math.min(3, nameLines.size()); line++) {
-			drawCentered(graphics, mc, nameLines.get(line), x + w / 2, y + 12 + line * 9, usable ? 0xFFFFFFFF : 0xFF8A8A96);
+			drawCentered(graphics, mc, nameLines.get(line), x + w / 2, y + 12 + line * 9, usable ? 0xFFFFFFFF : dim);
 		}
-		if (cooldown > 0) {
+		String bottom = locked ? "Lv " + move.unlockLevel
+				: input == Input.AWAKEN ? (sixEyesOn ? "ON" : "OFF") : cost + " CE";
+		int bottomColor = locked ? 0xFFFF7070 : (!affordable ? 0xFFFF9A5A : 0xFF9CC8FF);
+		drawCentered(graphics, mc, bottom, x + w / 2, y + slotHeight - 10, bottomColor);
+		if (!locked && cooldown > 0) {
 			String seconds = ((cooldown + 19) / 20) + "s";
 			graphics.text(mc.font, seconds, x + w - mc.font.width(seconds) - 2, y + 2, 0xFFFFFFFF, true);
 		}

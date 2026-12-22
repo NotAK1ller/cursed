@@ -39,8 +39,7 @@ public final class Combat {
 
 	/**
 	 * Damages {@code victim} for a number of Roblox damage units (100 HP scale). Blockable hits do half damage
-	 * against a shield, mirroring the "6.25 if blocked" rule on Reversal Red. Landing damage fills the attacker's
-	 * awakening bar.
+	 * against a shield, mirroring the "6.25 if blocked" rule on Reversal Red.
 	 */
 	public static boolean hit(ServerPlayer attacker, LivingEntity victim, float robloxDamage, boolean unblockable) {
 		ServerLevel level = levelOf(victim);
@@ -56,9 +55,6 @@ public final class Combat {
 			hurt = victim.hurtServer(level, level.damageSources().playerAttack(attacker), damage);
 		} finally {
 			ignoreBlock = previous;
-		}
-		if (hurt) {
-			KitManager.addAwakening(attacker, robloxDamage);
 		}
 		return hurt;
 	}

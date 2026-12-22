@@ -523,24 +523,19 @@ public final class HonouredOne {
 
 	// ------------------------------------------------------------------ awakening
 
-	/** Activates Six Eyes: heals 25 HP (scaled) and swaps the four skill slots for 60 seconds. */
+	/** Toggles Six Eyes: triple cursed energy regeneration and half cost on every move. Free. */
 	private static boolean awaken(ServerPlayer p, ServerLevel level, KitState s) {
-		if (s.awakened()) {
-			Combat.actionBar(p, "Six Eyes already active");
-			return false;
+		s.sixEyes = !s.sixEyes;
+		s.dirty = true;
+		if (s.sixEyes) {
+			Fx.dust(level, p.position().add(0, 1, 0), Fx.BLUE, 2.5f, 40, 0.8);
+			Fx.puff(level, Fx.BLUE, p.getX(), p.getY() + 1, p.getZ(), 20, 0.5, 0.8, 0.5, 0.1);
+			Fx.sound(level, p.position(), SoundEvents.BEACON_POWER_SELECT, 1f, 1.2f);
+			Combat.actionBar(p, "SIX EYES");
+		} else {
+			Fx.sound(level, p.position(), SoundEvents.BEACON_DEACTIVATE, 1f, 1.2f);
+			Combat.actionBar(p, "Six Eyes off");
 		}
-		if (s.awakeningBar < Balance.MAX_AWAKENING) {
-			Combat.actionBar(p, "Awakening bar not full (" + (int) s.awakeningBar + "%)");
-			return false;
-		}
-		s.awakeningBar = 0f;
-		s.awakenedTicks = Balance.AWAKENED_DURATION_TICKS;
-		p.heal(Balance.AWAKENING_HEAL);
-
-		Fx.dust(level, p.position().add(0, 1, 0), Fx.BLUE, 2.5f, 40, 0.8);
-		Fx.puff(level, Fx.BLUE, p.getX(), p.getY() + 1, p.getZ(), 20, 0.5, 0.8, 0.5, 0.1);
-		Fx.sound(level, p.position(), SoundEvents.BEACON_POWER_SELECT, 1f, 1.2f);
-		Combat.actionBar(p, "SIX EYES");
 		return true;
 	}
 
@@ -1049,7 +1044,7 @@ public final class HonouredOne {
 	/**
 	 * Hollow Purple Nuke: Red MAX fired into the Blue orb left by a Lapse Blue MAX kill. The Red orb flies to the
 	 * Blue orb, they merge, and two seconds later the result explodes. Damage runs from 100 at the centre down to 1
-	 * at the edge, is unblockable, hurts you too, and carves a crater. It consumes the whole awakening.
+	 * at the edge, is unblockable, hurts you too, and carves a crater. It costs a huge amount of cursed energy.
 	 */
 	private static boolean hollowPurpleNuke(ServerPlayer p, ServerLevel level, KitState s) {
 		Vec3 ball = s.comboCenter;
@@ -1057,7 +1052,6 @@ public final class HonouredOne {
 			return false;
 		}
 		s.clearCombo();
-		s.awakenedTicks = 0; // costs the whole awakening bar
 		s.dirty = true;
 
 		Vec3 start = p.getEyePosition();
@@ -1247,13 +1241,9 @@ public final class HonouredOne {
 	 * everyone inside stays frozen, disarmed and unable to leave for the whole rush. The caster gets a huge speed
 	 * boost (Speed XV; the client turns the FOV effect off while it lasts) and damages whatever they run into, in
 	 * three phases: a long run of weak, frequent hits; a one second slowdown with heavy, rare hits; and a final
-	 * burst with an area hit. Needs Six Eyes and consumes it.
+	 * burst with an area hit.
 	 */
 	private static boolean zeroPointTwo(ServerPlayer p, ServerLevel level, KitState s) {
-		if (!s.awakened()) {
-			Combat.actionBar(p, "Requires Six Eyes");
-			return false;
-		}
 		if (s.domainActive) {
 			Combat.actionBar(p, "Domain already active");
 			return false;
@@ -1263,7 +1253,6 @@ public final class HonouredOne {
 			Combat.actionBar(p, "No targets in range");
 			return false;
 		}
-		s.awakenedTicks = 0;
 		s.domainActive = true;
 		int token = ++s.domainToken;
 		s.dirty = true;

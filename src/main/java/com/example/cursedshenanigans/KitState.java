@@ -5,11 +5,14 @@ import net.minecraft.world.phys.Vec3;
 
 /** Server-side per-player state. Held in memory only, so it resets when the server restarts. */
 final class KitState {
-	/** 0 to 100. Filled by dealing damage; press the awaken key when full. */
-	float awakeningBar = 0f;
-
-	/** Ticks of Six Eyes remaining. Above zero means awakened. */
-	int awakenedTicks = 0;
+	/** Cursed energy, 0 to the level's maximum. */
+	float ce = 100f;
+	int level = 1;
+	int xp = 0;
+	/** Six Eyes is on: triple regeneration, half cost. */
+	boolean sixEyes = false;
+	/** Whether the player's saved progress has been loaded yet. */
+	boolean loaded = false;
 
 	/** Server tick at which each move becomes usable again, indexed by Move ordinal. */
 	final int[] readyAt = new int[Move.values().length];
@@ -44,8 +47,8 @@ final class KitState {
 	int hoverUntil = 0;
 	int hoverRise = 0;
 
-	/** Testing command: stay awakened forever. */
-	boolean infiniteAwakening = false;
+	/** Testing command: cursed energy never runs out. */
+	boolean infiniteCe = false;
 
 	/** Server tick until which another move cannot be started (the current one is still casting). */
 	int busyUntil = 0;
@@ -62,7 +65,7 @@ final class KitState {
 	boolean dirty = true;
 
 	boolean awakened() {
-		return awakenedTicks > 0;
+		return sixEyes;
 	}
 
 	boolean comboActive(int now, ServerLevel level) {

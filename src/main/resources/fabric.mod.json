@@ -2,8 +2,8 @@
 	"schemaVersion": 1,
 	"id": "cursedshenanigans",
 	"version": "${version}",
-	"name": "Cursed Shenanigans",
-	"description": "Jujutsu Shenanigans style character kits. Honoured One first.",
+	"name": "Jujutsu Kaisen",
+	"description": "A Jujutsu Kaisen mod: cursed energy, levels, unlockable techniques and curses to exorcise.",
 	"environment": "*",
 	"entrypoints": {
 		"main": [

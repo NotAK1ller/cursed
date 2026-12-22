@@ -1,4 +1,50 @@
-# Cursed Shenanigans (Fabric, Minecraft 26.3)
+# Jujutsu Kaisen (Fabric, Minecraft 26.3)
+
+A Jujutsu Kaisen mod built around a cursed energy and levelling system. You start with two basic techniques and unlock
+the rest by exorcising curses that spawn around you. Everything is decided server-side (install on the server too).
+
+## Progression
+
+- **Cursed energy (CE)**: the blue bar above the hotbar. Every move costs CE, and it regenerates over time. Maximum is
+  100 + 12 per level, and regeneration also grows with level.
+- **Six Eyes** (G, unlocks at level 6): a free toggle. Triple CE regeneration and half CE cost on every move. Shows the blue eyes.
+- **Curses**: hostile spirits (vanilla mobs with a name, boosted stats and a dark aura) spawn 24 to 40 blocks from survival players.
+  Kill them for XP. Higher levels bring stronger grades and a higher cap.
+  Grade 4 (Vex, 20 XP), Grade 3 (Husk, 45), Grade 2 (Vindicator, 100), Grade 1 (Ravager, 220), Special Grade (Warden, 600; level 18+).
+- **Levels** (max 20): XP to next level is 40 + 25 per level already gained. Levelling refills CE. Level and XP are saved in
+  `config/cursedshenanigans-progress.properties`.
+
+| Level | Unlocks | CE cost |
+|-------|---------|---------|
+| 1 | Lapse Blue (Z), Rapid Punches (C) | 10, 8 |
+| 2 | Reversal Red (X) | 15 |
+| 3 | Twofold Kick (V) | 12 |
+| 4 | Teleport (R) | 10 |
+| 6 | Six Eyes (G) | free |
+| 8 | Lapse Blue MAX (hold ultimate key + Z) | 40 |
+| 10 | Reversal Red MAX (ultimate + X) | 45 (+10 for the R return combo) |
+| 13 | Hollow Purple (ultimate + C) | 70 |
+| 16 | 0.2 Second Domain (H) | 90 |
+| 18 | Infinite Void (ultimate + V) | 100 |
+| 20 | Max Purple (Red MAX fired into a lingering Blue orb) | 120 |
+
+Ultimates are part of the base kit: hold the **ultimate key** (default Left Alt, rebindable) and press Z X C or V.
+All numbers live in `Move.java` (cost and unlock level) and `Balance.java` (CE, XP and curse tuning).
+
+## Commands (testing; anyone can use them)
+
+`/resetcooldowns`, `/infinitece` (toggle), `/setlevel <1-20>`, `/spawncurse <0-4>` (4 weakest, 0 special grade).
+
+## HUD
+
+Seven slots (Z X C V, Teleport, Six Eyes, 0.2 Second Domain) above the CE bar. Each shows its key, name, CE cost (or the level it
+unlocks at, in red), and a cooldown cover. Holding the ultimate key swaps Z X C V to their ultimates. A line under the slots shows level and XP.
+
+The rest of this file describes how each technique works. Anything that mentions "awakening", "Six Eyes needed" or the awakening bar is
+out of date: those were replaced by the CE and level system above.
+
+---
+
 
 Jujutsu Shenanigans style character kits for Minecraft. The Honoured One kit is implemented first. It uses only vanilla
 particles, sounds and effects: no character models, skins or textures are included.
@@ -234,3 +280,8 @@ While a player is awakened, black pixels inside their face (the 6 by 6 centre of
 the server sends the list of awakened players (`AwakenedPayload`), and `AvatarRendererMixin` swaps in a recoloured copy of the skin built by `EyeSkins`.
 "Black" means every colour channel at or below 38/255 (`BLACK_LIMIT`). Old 64x32 skins are left alone. The copy is made in the background the first time, so the
 eyes can take a moment to change on first use.
+
+## Bandana and eye sparks
+
+Everyone wears a black bandana across the eyes (two pixel rows, `EYE_ROW` in `EyeSkins.java`, wrapped round the whole head on both layers). When awakened it drops to the top of the
+torso (`NECK_ROW`) and the eyes glow blue, with tiny blue sparks (`eye_spark` particle, `EyeParticles`) drifting up from them. The sparks are hidden in your own first-person view.

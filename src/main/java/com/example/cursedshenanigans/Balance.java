@@ -123,4 +123,31 @@ public final class Balance {
 	public static final int RED_RETURN_LIFETIME_TICKS = 80;
 	/** Black Flash that ends the combo, Roblox units (unblockable). */
 	public static final float RED_RETURN_BLACKFLASH_DAMAGE = 35f;
+
+	// ---- Cursed energy and levels
+	public static final int MAX_LEVEL = 20;
+	public static final float BASE_MAX_CE = 100f;
+	public static final float MAX_CE_PER_LEVEL = 12f;
+	/** Cursed energy regenerated per tick: base plus a bit per level. */
+	public static final float CE_REGEN_BASE = 0.15f;
+	public static final float CE_REGEN_PER_LEVEL = 0.01f;
+	public static final float SIX_EYES_REGEN_MULT = 3f;
+	public static final float SIX_EYES_COST_MULT = 0.5f;
+	public static final int RED_RETURN_CE_COST = 10;
+
+	public static float maxCe(int level) {
+		return BASE_MAX_CE + MAX_CE_PER_LEVEL * (level - 1);
+	}
+
+	/** Experience needed to go from {@code level} to the next one (0 at the level cap). */
+	public static int xpToNext(int level) {
+		return level >= MAX_LEVEL ? 0 : 40 + 25 * (level - 1);
+	}
+
+	// ---- Curses
+	public static final int CURSE_SPAWN_INTERVAL_TICKS = 80;
+	public static final int CURSE_MIN_DISTANCE = 24;
+	public static final int CURSE_MAX_DISTANCE = 40;
+	public static final int CURSE_LIFETIME_TICKS = 20 * 60 * 5;
+	public static final int CURSE_DESPAWN_DISTANCE = 96;
 }

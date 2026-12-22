@@ -29,20 +29,12 @@ jobs:
             for JAR in $(find ~/.gradle -name '*.jar' -path '*fabric-loom*' -not -name '*sources*' 2>/dev/null); do
               if unzip -l "$JAR" 2>/dev/null | grep -q "FirstPersonHandsAndItemsRenderer"; then
                 echo "== client jar: $JAR"
-                for c in 'net.minecraft.core.ClientAsset$Texture' \
-                         'net.minecraft.core.ClientAsset$ResourceTexture' \
-                         'net.minecraft.core.ClientAsset$DownloadedTexture' \
-                         'net.minecraft.world.entity.player.PlayerSkin$Patch' \
-                         net.minecraft.client.renderer.entity.state.AvatarRenderState \
-                         net.minecraft.client.renderer.entity.state.EntityRenderState \
-                         net.minecraft.client.multiplayer.PlayerInfo \
-                         net.minecraft.client.entity.ClientAvatarEntity \
-                         net.minecraft.world.entity.Avatar \
-                         net.minecraft.server.packs.resources.ResourceManager \
-                         net.minecraft.server.packs.resources.Resource \
-                         'com.mojang.blaze3d.platform.NativeImage$Format' \
-                         net.minecraft.client.renderer.texture.ReloadableTexture \
-                         net.minecraft.client.renderer.texture.SimpleTexture; do
+                for c in net.minecraft.world.entity.EntityType \
+                         net.minecraft.world.entity.Mob \
+                         net.minecraft.world.entity.EntitySpawnReason \
+                         net.minecraft.world.entity.ai.attributes.Attributes \
+                         net.minecraft.world.entity.ai.attributes.AttributeInstance \
+                         net.minecraft.world.level.LevelReader; do
                   echo; echo "=== $c"; javap -p -cp "$JAR" "$c" 2>&1 | head -120
                 done
                 echo; unzip -l "$JAR" | grep -i "FirstPerson\|HandsAndItems" | head -30

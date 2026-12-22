@@ -1,12 +1,13 @@
 {
-	"key.category.cursedshenanigans.honoured_one": "Cursed Shenanigans: Honoured One",
-	"key.cursedshenanigans.slot_1": "Skill Z (Lapse Blue / Lapse Blue MAX)",
-	"key.cursedshenanigans.slot_2": "Skill X (Reversal Red / Reversal Red MAX)",
-	"key.cursedshenanigans.slot_3": "Skill C (Rapid Punches / Hollow Purple)",
-	"key.cursedshenanigans.slot_4": "Skill V (Twofold Kick / Infinite Void)",
+	"key.category.cursedshenanigans.jujutsu_kaisen": "Jujutsu Kaisen",
+	"key.cursedshenanigans.slot_1": "Technique 1 - Lapse Blue (ultimate: Lapse Blue MAX)",
+	"key.cursedshenanigans.slot_2": "Technique 2 - Reversal Red (ultimate: Reversal Red MAX)",
+	"key.cursedshenanigans.slot_3": "Technique 3 - Rapid Punches (ultimate: Hollow Purple)",
+	"key.cursedshenanigans.slot_4": "Technique 4 - Twofold Kick (ultimate: Infinite Void)",
 	"key.cursedshenanigans.special": "Teleport",
-	"key.cursedshenanigans.awaken": "Awaken (Six Eyes)",
-	"key.cursedshenanigans.zero_point_two": "0.2 Second Domain (needs Six Eyes)",
+	"key.cursedshenanigans.awaken": "Six Eyes (toggle)",
+	"key.cursedshenanigans.zero_point_two": "0.2 Second Domain",
+	"key.cursedshenanigans.ultimate": "Ultimate modifier (hold)",
 	"key.cursedshenanigans.dash": "Dash",
 	"key.cursedshenanigans.block": "Block (hold)"
 }

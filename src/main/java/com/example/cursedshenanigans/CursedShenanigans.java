@@ -8,11 +8,9 @@ import com.example.cursedshenanigans.net.KitSyncPayload;
 import com.example.cursedshenanigans.net.UseMovePayload;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -72,37 +70,45 @@ public class CursedShenanigans implements ModInitializer {
 					? Combat.horizontal(entity.position().subtract(from.position()))
 					: Combat.horizontal(entity.getDeltaMovement());
 			Combat.push(entity, away.scale(0.8).add(0, 0.5, 0));
+			// Killing a curse grants experience.
+			if (from instanceof ServerPlayer killer) {
+				CurseManager.onDeath(entity, killer);
+			}
+		});
+
+		// Curses that were saved with the world (or left behind by a crash) are removed on load.
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+			if (CurseManager.isStrayCurse(entity)) {
+				entity.discard();
+			}
 		});
 
 		// Domain walls cannot be mined out of.
 		PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) ->
 				!(world instanceof ServerLevel serverLevel && BlockDomain.isShell(serverLevel, pos)));
 
-		// Ordinary punches and sword hits also fill the awakening bar (only fully charged swings count).
-		AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-			if (player instanceof ServerPlayer sp && entity instanceof LivingEntity && !sp.isSpectator()
-					&& sp.getAttackStrengthScale(0.5f) > 0.9f) {
-				KitManager.addAwakening(sp, Balance.PUNCH_AWAKENING_DAMAGE);
-			}
-			return InteractionResult.PASS;
-		});
-
 		// The server decides everything; the client only asks. Cooldowns and requirements are checked in KitManager.
 		ServerPlayNetworking.registerGlobalReceiver(UseMovePayload.TYPE, (payload, context) -> {
 			Input input = Input.byId(payload.input());
 			if (input != null) {
-				KitManager.tryUse(context.player(), input);
+				KitManager.tryUse(context.player(), input, payload.ultimate());
 			}
 		});
 
 		ServerTickEvents.END_SERVER_TICK.register(KitManager::tick);
+		ServerTickEvents.END_SERVER_TICK.register(CurseManager::tick);
 
 		// Static state must not leak from one world into the next.
 		// Put the Infinite Void dome's blocks back before the world closes.
-		ServerLifecycleEvents.SERVER_STOPPING.register(server -> BlockDomain.restoreAllNow());
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			BlockDomain.restoreAllNow();
+			KitManager.saveAll(server);
+			CurseManager.clearAll();
+		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			Scheduler.clear();
 			KitManager.clear();
+			CurseManager.clear();
 		});
 	}
 }

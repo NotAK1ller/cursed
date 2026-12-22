@@ -54,27 +54,27 @@ public final class KitManager {
 				}
 			}
 
+			if (!s.loaded) {
+				Progress.apply(player.getUUID(), s);
+				s.dirty = true;
+			}
 			if (!player.isAlive()) {
-				// Dying ends Six Eyes and costs 5% of the awakening bar (once per death); the rest is kept.
+				// Dying ends Six Eyes; level, experience and cursed energy are kept.
 				if (!s.dead) {
 					s.dead = true;
-					// Dying while awakened ends Six Eyes (the bar is already at 0 from activating it).
-					// Dying while not awakened leaves the bar untouched.
-					s.awakenedTicks = 0;
+					s.sixEyes = false;
 					s.dirty = true;
 				}
-			} else if (s.dead) {
-				s.dead = false;
-			} else if (s.infiniteAwakening) {
-				if (s.awakenedTicks != Balance.AWAKENED_DURATION_TICKS) {
-					s.awakenedTicks = Balance.AWAKENED_DURATION_TICKS;
-					s.dirty = true;
+			} else {
+				if (s.dead) {
+					s.dead = false;
 				}
-			} else if (s.awakenedTicks > 0) {
-				s.awakenedTicks--;
-				if (s.awakenedTicks == 0) {
-					Combat.actionBar(player, "Six Eyes faded");
-					s.dirty = true;
+				float max = Balance.maxCe(s.level);
+				if (s.infiniteCe) {
+					s.ce = max;
+				} else if (s.ce < max) {
+					float regen = Balance.CE_REGEN_BASE + Balance.CE_REGEN_PER_LEVEL * s.level;
+					s.ce = Math.min(max, s.ce + (s.sixEyes ? regen * Balance.SIX_EYES_REGEN_MULT : regen));
 				}
 			}
 			blockUpkeep(player, s, now);
@@ -82,6 +82,77 @@ public final class KitManager {
 			sync(player, s, now);
 		}
 		broadcastAwakened(server, now);
+		if (now % 1200 == 0) {
+			saveAll(server);
+		}
+	}
+
+	/** Writes every online player's level and experience to disk. */
+	public static void saveAll(MinecraftServer server) {
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			KitState s = STATES.get(player.getUUID());
+			if (s != null && s.loaded) {
+				Progress.store(player.getUUID(), s);
+			}
+		}
+		Progress.flush();
+	}
+
+	public static int levelOf(ServerPlayer player) {
+		return state(player).level;
+	}
+
+	/** Adds experience, handling level-ups (full cursed energy refill and a message listing new moves). */
+	public static void gainXp(ServerPlayer player, int amount) {
+		KitState s = state(player);
+		if (!s.loaded) {
+			Progress.apply(player.getUUID(), s);
+		}
+		if (s.level >= Balance.MAX_LEVEL) {
+			return;
+		}
+		s.xp += amount;
+		boolean leveled = false;
+		while (s.level < Balance.MAX_LEVEL && s.xp >= Balance.xpToNext(s.level)) {
+			s.xp -= Balance.xpToNext(s.level);
+			s.level++;
+			leveled = true;
+			announceLevel(player, s);
+		}
+		if (s.level >= Balance.MAX_LEVEL) {
+			s.xp = 0;
+		}
+		Progress.store(player.getUUID(), s);
+		if (leveled) {
+			s.ce = Balance.maxCe(s.level);
+			Progress.flush();
+		}
+		s.dirty = true;
+	}
+
+	private static void announceLevel(ServerPlayer player, KitState s) {
+		StringBuilder unlocked = new StringBuilder();
+		for (Move move : Move.values()) {
+			if (move.unlockLevel == s.level) {
+				unlocked.append(unlocked.length() == 0 ? "" : ", ").append(move.displayName);
+			}
+		}
+		Combat.actionBar(player, "LEVEL " + s.level + (unlocked.length() > 0 ? "  -  Unlocked: " + unlocked : ""));
+		ServerLevel level = Combat.levelOf(player);
+		Fx.sound(level, player.position(), net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 1f, 1f);
+		Fx.dust(level, player.position().add(0, 1, 0), Fx.PURPLE, 2f, 30, 0.7);
+	}
+
+	/** Testing command: sets the level directly. */
+	public static void setLevel(ServerPlayer player, int newLevel) {
+		KitState s = state(player);
+		s.level = Math.max(1, Math.min(Balance.MAX_LEVEL, newLevel));
+		s.xp = 0;
+		s.ce = Balance.maxCe(s.level);
+		s.loaded = true;
+		Progress.store(player.getUUID(), s);
+		Progress.flush();
+		s.dirty = true;
 	}
 
 	/** Tells every client which players are awakened, so everyone sees their blue eyes. */
@@ -159,13 +230,12 @@ public final class KitManager {
 		s.dirty = true;
 	}
 
-	/** Testing command: toggles staying awakened forever. Returns the new state. */
-	public static boolean toggleInfiniteAwakening(ServerPlayer player) {
+	/** Testing command: toggles unlimited cursed energy. Returns the new state. */
+	public static boolean toggleInfiniteCe(ServerPlayer player) {
 		KitState s = state(player);
-		s.infiniteAwakening = !s.infiniteAwakening;
-		s.awakenedTicks = s.infiniteAwakening ? Balance.AWAKENED_DURATION_TICKS : 0;
+		s.infiniteCe = !s.infiniteCe;
 		s.dirty = true;
-		return s.infiniteAwakening;
+		return s.infiniteCe;
 	}
 
 	private static void blockUpkeep(ServerPlayer player, KitState s, int now) {
@@ -285,10 +355,15 @@ public final class KitManager {
 			cooldowns.add(Math.max(0, s.readyAt[move.ordinal()] - now));
 		}
 		ServerPlayNetworking.send(player,
-				new KitSyncPayload(s.awakeningBar, s.awakenedTicks, s.comboTicksLeft(now), cooldowns));
+				new KitSyncPayload(s.ce, Balance.maxCe(s.level), s.level, s.xp, Balance.xpToNext(s.level), s.sixEyes,
+						s.comboTicksLeft(now), cooldowns));
 	}
 
-	public static void tryUse(ServerPlayer player, Input input) {
+	private static int costOf(KitState s, int base) {
+		return Math.round(base * (s.sixEyes ? Balance.SIX_EYES_COST_MULT : 1f));
+	}
+
+	public static void tryUse(ServerPlayer player, Input input, boolean ultimate) {
 		if (!Combat.alive(player) || player.isSpectator()) {
 			return;
 		}
@@ -297,21 +372,31 @@ public final class KitManager {
 		int now = level.getServer().getTickCount();
 
 		// Reversal Red MAX + Teleport: pressed in time, Teleport sends a Red back along the beam instead of teleporting.
-		if (input == Input.SPECIAL && s.awakened() && now < s.redMaxWindowUntil && !s.redMaxReturnWanted) {
+		if (input == Input.SPECIAL && now < s.redMaxWindowUntil && !s.redMaxReturnWanted) {
+			int cost = costOf(s, Balance.RED_RETURN_CE_COST);
+			if (!s.infiniteCe && s.ce < cost) {
+				Combat.actionBar(player, "Not enough cursed energy (" + cost + ")");
+				return;
+			}
+			if (!s.infiniteCe) {
+				s.ce -= cost;
+			}
 			s.redMaxReturnWanted = true;
 			HonouredOne.requestRedReturn(player, level, s);
+			s.dirty = true;
 			return;
 		}
 
-		Move move = input.move(s.awakened());
+		Move move = input.move(ultimate);
 		if (move == null) {
-			if (input == Input.ZERO_POINT_TWO) {
-				Combat.actionBar(player, "Requires Six Eyes");
-			}
 			return;
 		}
-		// Red MAX fired while a Blue orb lingers becomes the Hollow Purple Nuke.
-		if (move == Move.REVERSAL_RED_MAX && s.comboActive(now, level)) {
+		if (s.level < move.unlockLevel) {
+			Combat.actionBar(player, move.displayName + " unlocks at level " + move.unlockLevel);
+			return;
+		}
+		// Red MAX fired while a Blue orb lingers becomes the Hollow Purple Nuke (once that is unlocked).
+		if (move == Move.REVERSAL_RED_MAX && s.comboActive(now, level) && s.level >= Move.HOLLOW_PURPLE_NUKE.unlockLevel) {
 			move = Move.HOLLOW_PURPLE_NUKE;
 		}
 
@@ -325,8 +410,16 @@ public final class KitManager {
 		if (now < readyAt) {
 			return; // the HUD already shows the cooldown
 		}
+		int cost = costOf(s, move.ceCost);
+		if (!s.infiniteCe && s.ce < cost) {
+			Combat.actionBar(player, "Not enough cursed energy (" + cost + " needed)");
+			return;
+		}
 		if (!HonouredOne.perform(move, player, level, s)) {
 			return;
+		}
+		if (!s.infiniteCe) {
+			s.ce = Math.max(0f, s.ce - cost);
 		}
 		s.blocking = false;
 		s.busyUntil = now + HonouredOne.lockTicks(move);
@@ -341,14 +434,5 @@ public final class KitManager {
 			s.readyAt[Move.REVERSAL_RED_MAX.ordinal()] = now + Move.REVERSAL_RED_MAX.cooldownTicks;
 		}
 		s.dirty = true;
-	}
-
-	/** Called whenever a move lands damage. The bar does not fill while Six Eyes is active. */
-	public static void addAwakening(ServerPlayer player, float robloxDamage) {
-		KitState s = state(player);
-		if (s.awakened()) {
-			return;
-		}
-		s.awakeningBar = Math.min(Balance.MAX_AWAKENING, s.awakeningBar + robloxDamage * Balance.AWAKENING_PER_DAMAGE);
 	}
 }
