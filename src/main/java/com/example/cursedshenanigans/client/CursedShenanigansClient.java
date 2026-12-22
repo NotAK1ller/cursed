@@ -111,7 +111,7 @@ public class CursedShenanigansClient implements ClientModInitializer {
 			Identifier texture = CursedShenanigans.id("textures/entity/" + com.example.cursedshenanigans.ModEntities.IDS[g] + ".png");
 			net.minecraft.client.model.geom.ModelLayerLocation layer = new net.minecraft.client.model.geom.ModelLayerLocation(
 					CursedShenanigans.id(com.example.cursedshenanigans.ModEntities.IDS[g]), "main");
-			net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry.registerModelLayer(layer, () -> CurseModel.createLayer(g));
+			net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry.registerModelLayer(layer, () -> CurseModel.createLayer(g));
 			float shadow = com.example.cursedshenanigans.ModEntities.WIDTH[g] * 0.5f;
 			net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(
 					com.example.cursedshenanigans.ModEntities.TYPES[g],
