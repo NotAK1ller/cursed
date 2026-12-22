@@ -45,7 +45,7 @@ public class CurseModel extends ZombieModel<ZombieRenderState> {
 		PartDefinition root = mesh.getRoot();
 		PartDefinition head = root.addOrReplaceChild("head",
 				box(0, 0, -headW / 2, -headH, -headD / 2, headW, headH, headD), PartPose.offset(0, bodyTop, 0));
-		root.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.offset(0, bodyTop, 0));
+		head.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
 		PartDefinition body = root.addOrReplaceChild("body",
 				box(16, 16, -bodyW / 2, 0, -bodyD / 2, bodyW, bodyH, bodyD), PartPose.offset(0, bodyTop, 0));
 		root.addOrReplaceChild("right_arm",
