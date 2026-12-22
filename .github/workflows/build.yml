@@ -29,16 +29,24 @@ jobs:
             for JAR in $(find ~/.gradle -name '*.jar' -path '*fabric-loom*' -not -name '*sources*' 2>/dev/null); do
               if unzip -l "$JAR" 2>/dev/null | grep -q "FirstPersonHandsAndItemsRenderer"; then
                 echo "== client jar: $JAR"
-                for c in net.minecraft.client.renderer.entity.AbstractZombieRenderer \
-                         net.minecraft.client.renderer.entity.LivingEntityRenderer \
-                         net.minecraft.client.renderer.entity.EntityRenderer \
-                         net.minecraft.client.renderer.entity.EntityRendererProvider\$Context \
-                         net.minecraft.world.entity.monster.zombie.Husk \
-                         net.minecraft.client.renderer.entity.HuskRenderer \
-                         net.minecraft.resources.ResourceKey; do
-                  echo; echo "=== $c"; javap -p -cp "$JAR" "$c" 2>&1 | head -160
+                for c in net.minecraft.client.model.EntityModel \
+                         net.minecraft.client.model.geom.ModelPart \
+                         net.minecraft.client.model.geom.builders.LayerDefinition \
+                         net.minecraft.client.model.geom.builders.MeshDefinition \
+                         net.minecraft.client.model.geom.builders.PartDefinition \
+                         net.minecraft.client.model.geom.builders.CubeListBuilder \
+                         net.minecraft.client.model.geom.builders.CubeDeformation \
+                         net.minecraft.client.model.geom.builders.PartPose \
+                         net.minecraft.client.model.geom.ModelLayerLocation \
+                         net.minecraft.client.model.monster.zombie.ZombieModel \
+                         net.minecraft.client.model.HumanoidModel \
+                         net.minecraft.client.renderer.entity.state.LivingEntityRenderState \
+                         net.minecraft.client.renderer.entity.state.UndeadRenderState \
+                         net.minecraft.client.model.Model \
+                         net.minecraft.client.model.geom.EntityModelSet; do
+                  echo; echo "=== $c"; javap -p -cp "$JAR" "$c" 2>&1 | head -200
                 done
-                echo; unzip -l "$JAR" | grep -i "Zombie\|EntityTypes\|MobRenderer\|EntityRenderers" | grep -v "\$" | head -40
+                echo; unzip -l "$JAR" | grep -i "ModelLayerRegistry\|EntityModelLayerRegistry" | grep -v "\$" | head -40
                 break
               fi
             done
