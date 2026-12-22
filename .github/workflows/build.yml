@@ -29,15 +29,22 @@ jobs:
             for JAR in $(find ~/.gradle -name '*.jar' -path '*fabric-loom*' -not -name '*sources*' 2>/dev/null); do
               if unzip -l "$JAR" 2>/dev/null | grep -q "FirstPersonHandsAndItemsRenderer"; then
                 echo "== client jar: $JAR"
-                for c in net.minecraft.world.entity.EntityType \
-                         net.minecraft.world.entity.Mob \
-                         net.minecraft.world.entity.EntitySpawnReason \
-                         net.minecraft.world.entity.ai.attributes.Attributes \
-                         net.minecraft.world.entity.ai.attributes.AttributeInstance \
-                         net.minecraft.world.level.LevelReader; do
-                  echo; echo "=== $c"; javap -p -cp "$JAR" "$c" 2>&1 | head -120
+                for c in net.minecraft.world.entity.EntityTypes \
+                         net.minecraft.world.entity.EntityType\$Builder \
+                         net.minecraft.world.entity.Entity \
+                         net.minecraft.world.entity.PathfinderMob \
+                         net.minecraft.world.entity.monster.Monster \
+                         net.minecraft.world.entity.monster.zombie.Zombie \
+                         net.minecraft.client.renderer.entity.MobRenderer \
+                         net.minecraft.client.renderer.entity.HumanoidMobRenderer \
+                         net.minecraft.client.renderer.entity.ZombieRenderer \
+                         net.minecraft.client.renderer.entity.EntityRendererProvider \
+                         net.minecraft.client.renderer.entity.state.HumanoidRenderState \
+                         net.minecraft.client.renderer.entity.state.ZombieRenderState \
+                         net.minecraft.client.model.geom.ModelLayers; do
+                  echo; echo "=== $c"; javap -p -cp "$JAR" "$c" 2>&1 | head -160
                 done
-                echo; unzip -l "$JAR" | grep -i "FirstPerson\|HandsAndItems" | head -30
+                echo; unzip -l "$JAR" | grep -i "Zombie\|EntityTypes\|MobRenderer\|EntityRenderers" | grep -v "\$" | head -40
                 break
               fi
             done
