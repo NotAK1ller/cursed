@@ -50,6 +50,10 @@ jobs:
                 break
               fi
             done
+            echo; echo "== fabric rendering classes:"
+            for J in $(find ~/.gradle -name 'fabric-rendering-v1*.jar' -not -name '*sources*' 2>/dev/null | head -3); do
+              echo "-- $J"; unzip -l "$J" | grep -i "layer\|ModelPart\|EntityRenderer" | head -30
+            done
             echo; echo "== all fabric-loom jars:"; find ~/.gradle -name '*.jar' -path '*fabric-loom*' 2>/dev/null | head -30
           } > api-dump.txt 2>&1 || true
           cat api-dump.txt
